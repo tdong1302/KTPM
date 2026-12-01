@@ -1,4 +1,4 @@
-"""Reserve, confirm, cancel and reclaim temporary holds."""
+"""Reservation command use cases: reserve, confirm, cancel and reclaim holds."""
 
 from datetime import timedelta
 
@@ -36,10 +36,6 @@ class ReservationService:
             )
             uow.commit()
             return reservation
-
-    def get(self, reservation_id: int, actor_id: int) -> Reservation:
-        with self._uow as uow:
-            return self._require_owned(uow.reservations.get_by_id(reservation_id), actor_id)
 
     def confirm(self, reservation_id: int, actor_id: int) -> Reservation:
         with self._uow as uow:

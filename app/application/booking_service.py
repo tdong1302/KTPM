@@ -1,4 +1,4 @@
-"""Ticket booking use cases.
+"""Ticket booking command use cases.
 
 This is the contended part of the system and the reason this domain was chosen for the
 course: ``book`` reads the event under a row-level write lock, decrements the ticket
@@ -8,11 +8,10 @@ overselling. The lock is requested through ``EventRepository.get_for_update``, s
 business layer states the intent while the adapter picks the mechanism.
 """
 
-from app.application.event_service import normalise_paging
 from app.application.ports import Clock, UnitOfWork
 from app.domain.enums import BookingStatus, EventStatus, UserRole
 from app.domain.errors import ConflictError, ForbiddenError, NotFoundError
-from app.domain.models import Booking, Page
+from app.domain.models import Booking
 
 
 class BookingService:
@@ -45,21 +44,6 @@ class BookingService:
                 )
             )
             uow.commit()
-            return booking
-
-    def list_mine(self, actor_id: int, page: int, size: int) -> Page[Booking]:
-        page, size = normalise_paging(page, size)
-        with self._uow as uow:
-            items, total = uow.bookings.list_by_user(actor_id, page, size)
-            return Page(items=items, total=total, page=page, size=size)
-
-    def get(self, booking_id: int, actor_id: int, actor_role: UserRole) -> Booking:
-        with self._uow as uow:
-            booking = uow.bookings.get_by_id(booking_id)
-            if booking is None:
-                raise NotFoundError("booking not found")
-            if not booking.is_owned_by(actor_id, actor_role):
-                raise ForbiddenError("this booking belongs to another user")
             return booking
 
     def cancel(self, booking_id: int, actor_id: int, actor_role: UserRole) -> Booking:

@@ -6,7 +6,13 @@ AuthenticationMiddleware. Ownership rules are enforced by the business layer.
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from app.api.deps import CurrentUser, EventServiceDep, OptionalUser, RateLimiterDep
+from app.api.deps import (
+    CurrentUser,
+    EventQueryServiceDep,
+    EventServiceDep,
+    OptionalUser,
+    RateLimiterDep,
+)
 from app.api.rate_limiting import (
     EVENT_SEARCH_POLICY,
     RATE_LIMITED_RESPONSE,
@@ -17,6 +23,7 @@ from app.api.schemas.common import ErrorResponse, PageResponse
 from app.api.schemas.events import CreateEventRequest, EventResponse, UpdateEventRequest
 from app.application.event_service import CreateEventCommand, UpdateEventCommand
 from app.application.ports import EventQuery
+from app.application.queries import EventView
 from app.domain.enums import EventStatus
 from app.domain.models import Event
 
@@ -27,7 +34,7 @@ FORBIDDEN = {403: {"model": ErrorResponse, "description": "Not the owner of this
 NOT_FOUND = {404: {"model": ErrorResponse, "description": "Event not found"}}
 
 
-def to_event_response(event: Event) -> EventResponse:
+def to_event_response(event: Event | EventView) -> EventResponse:
     return EventResponse(
         id=event.id,
         title=event.title,
@@ -55,7 +62,7 @@ def to_event_response(event: Event) -> EventResponse:
 )
 def list_events(
     request: Request,
-    service: EventServiceDep,
+    service: EventQueryServiceDep,
     limiter: RateLimiterDep,
     q: str | None = Query(default=None, description="Free text over title and description"),
     city: str | None = None,
@@ -94,7 +101,7 @@ def list_events(
     },
 )
 def list_my_events(
-    service: EventServiceDep,
+    service: EventQueryServiceDep,
     principal: CurrentUser,
     page: int = Query(default=1, ge=1),
     size: int = Query(default=20, ge=1, le=100),
@@ -122,7 +129,9 @@ def list_my_events(
     summary="Event detail (public for published events)",
     responses=NOT_FOUND,
 )
-def get_event(event_id: int, service: EventServiceDep, principal: OptionalUser) -> EventResponse:
+def get_event(
+    event_id: int, service: EventQueryServiceDep, principal: OptionalUser
+) -> EventResponse:
     actor_id = principal.user_id if principal else None
     actor_role = principal.role if principal else None
     return to_event_response(service.get(event_id, actor_id, actor_role))

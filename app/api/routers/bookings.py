@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Query, Request, status
 
-from app.api.deps import BookingServiceDep, CurrentUser, RateLimiterDep
+from app.api.deps import BookingQueryServiceDep, BookingServiceDep, CurrentUser, RateLimiterDep
 from app.api.rate_limiting import (
     BOOKING_CREATE_POLICY,
     RATE_LIMITED_RESPONSE,
@@ -11,6 +11,7 @@ from app.api.rate_limiting import (
 )
 from app.api.schemas.bookings import BookingResponse, CreateBookingRequest
 from app.api.schemas.common import ErrorResponse, PageResponse
+from app.application.queries import BookingView
 from app.domain.models import Booking
 
 router = APIRouter(prefix="/api/bookings", tags=["bookings"])
@@ -22,7 +23,7 @@ CONFLICT = {
 NOT_FOUND = {404: {"model": ErrorResponse, "description": "Booking or event not found"}}
 
 
-def to_booking_response(booking: Booking) -> BookingResponse:
+def to_booking_response(booking: Booking | BookingView) -> BookingResponse:
     return BookingResponse(
         id=booking.id,
         user_id=booking.user_id,
@@ -71,7 +72,7 @@ def create_booking(
     responses=UNAUTHORIZED,
 )
 def list_my_bookings(
-    service: BookingServiceDep,
+    service: BookingQueryServiceDep,
     principal: CurrentUser,
     page: int = Query(default=1, ge=1),
     size: int = Query(default=20, ge=1, le=100),
@@ -93,7 +94,7 @@ def list_my_bookings(
     responses={**UNAUTHORIZED, **NOT_FOUND},
 )
 def get_booking(
-    booking_id: int, service: BookingServiceDep, principal: CurrentUser
+    booking_id: int, service: BookingQueryServiceDep, principal: CurrentUser
 ) -> BookingResponse:
     return to_booking_response(service.get(booking_id, principal.user_id, principal.role))
 

@@ -2,7 +2,12 @@
 
 from fastapi import APIRouter, Request
 
-from app.api.deps import CurrentUser, RateLimiterDep, ReservationServiceDep
+from app.api.deps import (
+    CurrentUser,
+    RateLimiterDep,
+    ReservationQueryServiceDep,
+    ReservationServiceDep,
+)
 from app.api.rate_limiting import (
     RATE_LIMITED_RESPONSE,
     RESERVATION_CREATE_POLICY,
@@ -50,7 +55,7 @@ def reserve_tickets(
 
 @router.get("/{reservation_id}", response_model=ReservationResponse, responses=FORBIDDEN)
 def get_reservation(
-    reservation_id: int, service: ReservationServiceDep, principal: CurrentUser
+    reservation_id: int, service: ReservationQueryServiceDep, principal: CurrentUser
 ) -> ReservationResponse:
     return ReservationResponse.model_validate(service.get(reservation_id, principal.user_id))
 

@@ -13,6 +13,11 @@ from app.application.auth_service import AuthService
 from app.application.booking_service import BookingService
 from app.application.event_service import EventService
 from app.application.ports import TokenClaims
+from app.application.queries import (
+    BookingQueryService,
+    EventQueryService,
+    ReservationQueryService,
+)
 from app.application.rate_limiting import RateLimiter
 from app.application.reservation_service import ReservationService
 from app.domain.errors import UnauthorizedError
@@ -51,6 +56,18 @@ def get_reservation_service(request: Request) -> ReservationService:
     return ReservationService(uow=get_unit_of_work(request), clock=request.app.state.clock)
 
 
+def get_event_query_service(request: Request) -> EventQueryService:
+    return EventQueryService(context=get_unit_of_work(request))
+
+
+def get_booking_query_service(request: Request) -> BookingQueryService:
+    return BookingQueryService(context=get_unit_of_work(request))
+
+
+def get_reservation_query_service(request: Request) -> ReservationQueryService:
+    return ReservationQueryService(context=get_unit_of_work(request))
+
+
 def get_rate_limiter(request: Request) -> RateLimiter:
     return request.app.state.rate_limiter
 
@@ -73,4 +90,9 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 EventServiceDep = Annotated[EventService, Depends(get_event_service)]
 BookingServiceDep = Annotated[BookingService, Depends(get_booking_service)]
 ReservationServiceDep = Annotated[ReservationService, Depends(get_reservation_service)]
+EventQueryServiceDep = Annotated[EventQueryService, Depends(get_event_query_service)]
+BookingQueryServiceDep = Annotated[BookingQueryService, Depends(get_booking_query_service)]
+ReservationQueryServiceDep = Annotated[
+    ReservationQueryService, Depends(get_reservation_query_service)
+]
 RateLimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]

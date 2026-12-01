@@ -1,4 +1,4 @@
-"""Event lifecycle use cases.
+"""Event lifecycle command use cases.
 
 Authorisation that depends on business state (who owns the event, which status allows
 what) lives here rather than in the controller, so it is unit-testable without HTTP.
@@ -10,13 +10,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from app.application.ports import Clock, EventQuery, UnitOfWork
+from app.application.ports import Clock, UnitOfWork
 from app.domain.enums import EventStatus, UserRole
 from app.domain.errors import ForbiddenError, NotFoundError, ValidationError
-from app.domain.models import Event, Page
-
-MAX_PAGE_SIZE = 100
-SORTABLE_FIELDS = frozenset({"start_time", "price", "created_at"})
+from app.domain.models import Event
 
 
 @dataclass(frozen=True)
@@ -49,66 +46,10 @@ class UpdateEventCommand:
         return any(value is not None for value in self.__dict__.values())
 
 
-def normalise_paging(page: int, size: int) -> tuple[int, int]:
-    page = max(1, page)
-    size = min(max(1, size), MAX_PAGE_SIZE)
-    return page, size
-
-
 class EventService:
     def __init__(self, uow: UnitOfWork, clock: Clock) -> None:
         self._uow = uow
         self._clock = clock
-
-    def search_public(self, query: EventQuery, page: int, size: int) -> Page[Event]:
-        """Public catalogue: only published events that have not ended yet."""
-        page, size = normalise_paging(page, size)
-        sort_by = query.sort_by if query.sort_by in SORTABLE_FIELDS else "start_time"
-        effective = EventQuery(
-            q=query.q,
-            city=query.city,
-            category=query.category,
-            status=EventStatus.PUBLISHED,
-            organizer_id=query.organizer_id,
-            only_upcoming=True,
-            sort_by=sort_by,
-            sort_desc=query.sort_desc,
-        )
-        with self._uow as uow:
-            items, total = uow.events.search(effective, page, size)
-            return Page(items=items, total=total, page=page, size=size)
-
-    def list_mine(
-        self,
-        actor_id: int,
-        actor_role: UserRole,
-        page: int,
-        size: int,
-        event_status: EventStatus | None = None,
-    ) -> Page[Event]:
-        """Return every event owned by the authenticated organizer or admin."""
-        if not actor_role.can_organize:
-            raise ForbiddenError("only ORGANIZER or ADMIN can list owned events")
-        page, size = normalise_paging(page, size)
-        query = EventQuery(
-            status=event_status,
-            organizer_id=actor_id,
-            sort_by="created_at",
-            sort_desc=True,
-        )
-        with self._uow as uow:
-            items, total = uow.events.search(query, page, size)
-            return Page(items=items, total=total, page=page, size=size)
-
-    def get(
-        self, event_id: int, actor_id: int | None = None, actor_role: UserRole | None = None
-    ) -> Event:
-        with self._uow as uow:
-            event = self._require_event(uow, event_id)
-            if not event.is_visible_to(actor_id, actor_role):
-                # Do not reveal that a hidden event exists.
-                raise NotFoundError("event not found")
-            return event
 
     def create(self, actor_id: int, actor_role: UserRole, command: CreateEventCommand) -> Event:
         if not actor_role.can_organize:
@@ -183,13 +124,6 @@ class EventService:
             updated = uow.events.update(event)
             uow.commit()
             return updated
-
-    @staticmethod
-    def _require_event(uow: UnitOfWork, event_id: int) -> Event:
-        event = uow.events.get_by_id(event_id)
-        if event is None:
-            raise NotFoundError("event not found")
-        return event
 
     @staticmethod
     def _require_event_for_update(uow: UnitOfWork, event_id: int) -> Event:
