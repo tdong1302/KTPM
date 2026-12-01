@@ -16,6 +16,8 @@ import {
 
 const select = (selector, root = document) => root.querySelector(selector);
 const selectAll = (selector, root = document) => [...root.querySelectorAll(selector)];
+const RESERVATION_STORAGE_PREFIX = "eventhub.reservation-ids.";
+const RESERVATION_STORAGE_LIMIT = 20;
 
 const state = {
   events: [],
@@ -26,6 +28,8 @@ const state = {
   bookings: [],
   bookingPage: 1,
   bookingTotalPages: 1,
+  reservations: [],
+  reservationLoadError: "",
   organizerEvents: [],
   organizerPage: 1,
   organizerTotalPages: 1,
@@ -34,6 +38,7 @@ const state = {
 };
 
 let session;
+let reservationTimer;
 const api = new ApiClient({
   onUnauthorized: () => {
     session?.clear();
@@ -47,6 +52,7 @@ session = new AuthSession(api, updateAuthenticationUI);
 
 const eventGrid = select("#event-grid");
 const bookingList = select("#booking-list");
+const reservationList = select("#reservation-list");
 const organizerEventList = select("#organizer-event-list");
 const eventDialog = select("#event-dialog");
 const eventDialogContent = select("#event-dialog-content");
@@ -73,7 +79,7 @@ function showView(name) {
     else button.removeAttribute("aria-current");
   });
 
-  if (name === "bookings") loadBookings();
+  if (name === "bookings") loadAccountActivity();
   if (name === "organizer") loadOrganizerEvents();
   select("#main-content").focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -97,6 +103,8 @@ function updateAuthenticationUI(user) {
     select("#account-avatar").textContent = initials(user.full_name);
   } else {
     state.bookings = [];
+    state.reservations = [];
+    state.reservationLoadError = "";
     state.organizerEvents = [];
     state.organizerPage = 1;
     state.organizerTotalPages = 1;
@@ -104,6 +112,7 @@ function updateAuthenticationUI(user) {
     select("#organizer-status-filter").value = "";
     select("#organizer-summary").textContent = "";
     renderBookings();
+    renderReservations();
     renderOrganizerEvents();
   }
 }
@@ -119,6 +128,57 @@ function showAuthTab(name) {
   window.setTimeout(() => {
     select(isLogin ? "#login-email" : "#register-name").focus();
   }, 0);
+}
+
+function reservationStorageKey() {
+  if (session.user?.role !== "USER") return "";
+  return `${RESERVATION_STORAGE_PREFIX}${session.user.id}`;
+}
+
+function readReservationIds() {
+  const key = reservationStorageKey();
+  if (!key) return [];
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(key) || "[]");
+    if (!Array.isArray(stored)) return [];
+    return [...new Set(stored)]
+      .map(Number)
+      .filter((id) => Number.isInteger(id) && id > 0)
+      .slice(0, RESERVATION_STORAGE_LIMIT);
+  } catch (_error) {
+    return [];
+  }
+}
+
+function writeReservationIds(ids) {
+  const key = reservationStorageKey();
+  if (!key) return;
+  try {
+    const normalized = [...new Set(ids)]
+      .map(Number)
+      .filter((id) => Number.isInteger(id) && id > 0)
+      .slice(0, RESERVATION_STORAGE_LIMIT);
+    sessionStorage.setItem(key, JSON.stringify(normalized));
+  } catch (_error) {
+    // The current page still shows the server response when storage is unavailable.
+  }
+}
+
+function rememberReservationId(reservationId) {
+  writeReservationIds([reservationId, ...readReservationIds()]);
+}
+
+function reservationCountdown(expiresAt) {
+  const remainingSeconds = Math.max(
+    0,
+    Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000),
+  );
+  if (remainingSeconds <= 0) {
+    return "Đã tới hạn giữ chỗ; hãy kiểm tra lại trạng thái máy chủ.";
+  }
+  const minutes = Math.floor(remainingSeconds / 60);
+  const seconds = remainingSeconds % 60;
+  return `Còn khoảng ${minutes}:${String(seconds).padStart(2, "0")} để xác nhận (theo đồng hồ thiết bị).`;
 }
 
 function eventCard(event) {
@@ -263,18 +323,37 @@ function renderEventDetail(event) {
           },
         }),
       ]),
-      element("button", {
-        className: "button button-primary",
-        text: "Đặt vé",
-        attrs: { type: "submit" },
-      }),
+      element("div", { className: "ticket-action-buttons" }, [
+        element("button", {
+          className: "button button-primary",
+          text: "Đặt vé ngay",
+          attrs: { type: "submit", "data-ticket-mutation": "" },
+        }),
+        element("button", {
+          className: "button button-secondary",
+          text: "Giữ chỗ 10 phút",
+          attrs: { type: "button", "data-ticket-mutation": "" },
+          dataset: { reserveEvent: event.id },
+        }),
+      ]),
       element("p", {
         className: "form-message",
         attrs: { "data-form-message": "", "aria-live": "polite" },
       }),
     ]);
     form.addEventListener("submit", (submitEvent) => bookEvent(submitEvent, event));
+    select("[data-reserve-event]", form).addEventListener("click", () => {
+      if (form.reportValidity()) reserveEvent(form, event);
+    });
     content.append(form);
+  } else if (session.user.role === "USER" && soldOut) {
+    content.append(
+      element("p", {
+        className: "availability-message",
+        text: "Sự kiện đã hết vé. Bạn chưa thể đặt vé hoặc giữ chỗ lúc này.",
+        attrs: { role: "status" },
+      }),
+    );
   }
 
   eventDialogContent.replaceChildren(content);
@@ -294,7 +373,7 @@ async function openEvent(eventId) {
 async function bookEvent(submitEvent, event) {
   submitEvent.preventDefault();
   const form = submitEvent.currentTarget;
-  await withPending(form, async () => {
+  await runTicketMutation(form, async () => {
     setFormMessage(form);
     try {
       const quantity = Number(new FormData(form).get("quantity"));
@@ -311,6 +390,226 @@ async function bookEvent(submitEvent, event) {
       setFormMessage(form, error.message);
     }
   });
+}
+
+async function runTicketMutation(form, action) {
+  if (form.getAttribute("aria-busy") === "true") return;
+  const buttons = selectAll("[data-ticket-mutation]", form);
+  buttons.forEach((button) => {
+    button.disabled = true;
+  });
+  form.setAttribute("aria-busy", "true");
+  try {
+    await action();
+  } finally {
+    buttons.forEach((button) => {
+      button.disabled = false;
+    });
+    form.removeAttribute("aria-busy");
+  }
+}
+
+async function reserveEvent(form, event) {
+  await runTicketMutation(form, async () => {
+    setFormMessage(form);
+    try {
+      const quantity = Number(new FormData(form).get("quantity"));
+      const reservation = await api.post(
+        "/api/reservations",
+        { event_id: event.id, quantity },
+        { auth: true },
+      );
+      rememberReservationId(reservation.id);
+      notify(
+        `Đã giữ ${reservation.quantity} vé đến ${formatDate(reservation.expires_at)}.`,
+        "success",
+      );
+      await Promise.all([loadEvents(), loadReservations()]);
+      const refreshed = await api.get(`/api/events/${event.id}`, { auth: true });
+      renderEventDetail(refreshed);
+    } catch (error) {
+      setFormMessage(form, error.message);
+    }
+  });
+}
+
+function reservationCard(reservation) {
+  const actions = element("div", { className: "booking-actions" });
+  actions.append(
+    element("button", {
+      className: "button button-ghost button-small",
+      text: "Làm mới",
+      attrs: { type: "button" },
+      dataset: { reservationAction: "refresh", reservationId: reservation.id },
+    }),
+  );
+
+  if (reservation.status === "RESERVED") {
+    actions.append(
+      element("button", {
+        className: "button button-primary button-small",
+        text: "Xác nhận giữ chỗ",
+        attrs: { type: "button" },
+        dataset: { reservationAction: "confirm", reservationId: reservation.id },
+      }),
+      element("button", {
+        className: "button button-danger button-small",
+        text: "Hủy giữ chỗ",
+        attrs: { type: "button" },
+        dataset: { reservationAction: "cancel", reservationId: reservation.id },
+      }),
+    );
+  } else if (reservation.status === "CONFIRMED" && reservation.booking_id) {
+    actions.append(
+      element("button", {
+        className: "button button-secondary button-small",
+        text: `Xem vé #${reservation.booking_id}`,
+        attrs: { type: "button" },
+        dataset: { bookingDetail: reservation.booking_id },
+      }),
+    );
+  }
+
+  const expiry = element("div", { className: "booking-stat" }, [
+    element("span", { text: "Hết hạn lúc" }),
+    element("strong", { text: formatDate(reservation.expires_at) }),
+  ]);
+  if (reservation.status === "RESERVED") {
+    expiry.append(
+      element("span", {
+        className: "reservation-countdown",
+        text: reservationCountdown(reservation.expires_at),
+        attrs: { "data-reservation-expiry": reservation.expires_at },
+      }),
+    );
+  }
+
+  return element(
+    "article",
+    {
+      className: "booking-card reservation-card",
+      attrs: { "data-reservation-card": reservation.id },
+    },
+    [
+      element("div", {}, [
+        element("h3", { text: `Giữ chỗ #${reservation.id}` }),
+        element("p", { text: `Sự kiện #${reservation.event_id}` }),
+      ]),
+      element("div", { className: "booking-stat" }, [
+        element("span", { text: "Số lượng" }),
+        element("strong", { text: `${reservation.quantity} vé` }),
+      ]),
+      expiry,
+      statusBadge(reservation.status),
+      actions,
+    ],
+  );
+}
+
+function updateReservationCountdowns() {
+  selectAll("[data-reservation-expiry]", reservationList).forEach((countdown) => {
+    countdown.textContent = reservationCountdown(countdown.dataset.reservationExpiry);
+  });
+}
+
+function renderReservations() {
+  window.clearInterval(reservationTimer);
+  reservationList.replaceChildren();
+  reservationList.setAttribute("aria-busy", "false");
+  if (!state.reservations.length) {
+    reservationList.append(
+      emptyState(
+        state.reservationLoadError ? "Không thể tải giữ chỗ" : "Chưa có giữ chỗ trong phiên này",
+        state.reservationLoadError ||
+          "Mở một sự kiện đang bán vé và chọn “Giữ chỗ 10 phút” để bắt đầu.",
+      ),
+    );
+  } else {
+    reservationList.append(...state.reservations.map(reservationCard));
+  }
+  updateReservationCountdowns();
+  if (state.reservations.some((reservation) => reservation.status === "RESERVED")) {
+    reservationTimer = window.setInterval(updateReservationCountdowns, 1000);
+  }
+}
+
+async function loadReservations() {
+  if (session.user?.role !== "USER") return;
+  const expectedUserId = session.user.id;
+  const ids = readReservationIds();
+  state.reservationLoadError = "";
+  reservationList.setAttribute("aria-busy", "true");
+  reservationList.replaceChildren(loadingState("Đang kiểm tra các lượt giữ chỗ…"));
+
+  const reservations = [];
+  const retainedIds = [];
+  for (const [index, reservationId] of ids.entries()) {
+    try {
+      reservations.push(
+        await api.get(`/api/reservations/${reservationId}`, { auth: true }),
+      );
+      retainedIds.push(reservationId);
+    } catch (error) {
+      if (![403, 404].includes(error.status)) {
+        state.reservationLoadError = error.message;
+        retainedIds.push(...ids.slice(index));
+        break;
+      }
+    }
+  }
+  if (session.user?.id !== expectedUserId) return;
+  writeReservationIds(retainedIds);
+  state.reservations = reservations;
+  select("#reservations-summary").textContent = state.reservationLoadError
+    ? "Một số trạng thái chưa tải được. Không có yêu cầu thay đổi nào được tự động gửi lại."
+    : `${reservations.length} lượt giữ chỗ được khôi phục trong phiên trình duyệt này.`;
+  renderReservations();
+}
+
+async function mutateReservation(action, reservationId, button) {
+  const reservation = state.reservations.find((item) => item.id === reservationId);
+  if (!reservation) return;
+  if (
+    action === "cancel" &&
+    !window.confirm("Hủy lượt giữ chỗ này và hoàn vé về sự kiện?")
+  ) {
+    return;
+  }
+
+  const card = button.closest("[data-reservation-card]");
+  if (card.getAttribute("aria-busy") === "true") return;
+  const actionButtons = selectAll("button", card);
+  actionButtons.forEach((actionButton) => {
+    actionButton.disabled = true;
+  });
+  card.setAttribute("aria-busy", "true");
+
+  try {
+    const updated =
+      action === "confirm"
+        ? await api.post(`/api/reservations/${reservationId}/confirm`, undefined, { auth: true })
+        : await api.delete(`/api/reservations/${reservationId}`, { auth: true });
+    rememberReservationId(updated.id);
+    notify(
+      action === "confirm"
+        ? `Đã xác nhận giữ chỗ. Vé #${updated.booking_id} đã xuất hiện bên dưới.`
+        : "Đã hủy giữ chỗ và hoàn vé về sự kiện.",
+      "success",
+    );
+    await Promise.all([
+      loadReservations(),
+      loadEvents(),
+      action === "confirm" ? loadBookings() : Promise.resolve(),
+    ]);
+    if (eventDialog.open) await openEvent(reservation.event_id);
+  } catch (error) {
+    notify(error.message, "error");
+    await loadReservations();
+  }
+}
+
+async function loadAccountActivity() {
+  await Promise.all([loadReservations(), loadBookings()]);
 }
 
 function bookingCard(booking) {
@@ -824,6 +1123,7 @@ function bindEventDiscovery() {
 
 function bindBookings() {
   select("#refresh-bookings").addEventListener("click", loadBookings);
+  select("#refresh-reservations").addEventListener("click", loadReservations);
   select("#bookings-previous").addEventListener("click", () => {
     state.bookingPage = Math.max(1, state.bookingPage - 1);
     loadBookings();
@@ -843,6 +1143,19 @@ function bindBookings() {
         cancel,
       );
     }
+  });
+  reservationList.addEventListener("click", (clickEvent) => {
+    const bookingDetail = clickEvent.target.closest("[data-booking-detail]");
+    if (bookingDetail) {
+      openBooking(Number(bookingDetail.dataset.bookingDetail));
+      return;
+    }
+    const button = clickEvent.target.closest("[data-reservation-action]");
+    if (!button) return;
+    const action = button.dataset.reservationAction;
+    const reservationId = Number(button.dataset.reservationId);
+    if (action === "refresh") loadReservations();
+    else mutateReservation(action, reservationId, button);
   });
 }
 
@@ -897,6 +1210,7 @@ async function initialize() {
   bindDialogs();
   setDefaultEventDates();
   renderBookings();
+  renderReservations();
   renderOrganizerEvents();
   await session.restore();
   await loadEvents();

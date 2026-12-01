@@ -282,12 +282,30 @@
             <div>
               <p class="eyebrow">Tài khoản người tham dự</p>
               <h1>Vé của tôi</h1>
-              <p class="muted">Theo dõi chi tiết và trạng thái các lượt đặt vé của bạn.</p>
+              <p class="muted">Theo dõi lượt giữ chỗ gần đây và các vé đã xác nhận.</p>
             </div>
             <button id="refresh-bookings" class="button button-secondary" type="button">
-              Làm mới danh sách
+              Làm mới vé
             </button>
           </div>
+          <section class="surface reservation-section" aria-labelledby="reservations-title">
+            <div class="reservation-heading">
+              <div>
+                <p class="eyebrow">Giữ chỗ có thời hạn</p>
+                <h2 id="reservations-title">Giữ chỗ gần đây</h2>
+              </div>
+              <button id="refresh-reservations" class="button button-ghost" type="button">
+                Kiểm tra trạng thái
+              </button>
+            </div>
+            <p class="muted reservation-limitation">
+              Chỉ hiển thị các lượt tạo trong phiên trình duyệt này, không phải toàn bộ lịch sử tài
+              khoản. Trạng thái và thời hạn luôn được đọc lại từ máy chủ.
+            </p>
+            <p id="reservations-summary" class="muted" aria-live="polite"></p>
+            <div id="reservation-list" class="booking-list" aria-busy="false"></div>
+          </section>
+          <h2 class="section-title">Vé đã xác nhận</h2>
           <p id="bookings-summary" class="muted" aria-live="polite"></p>
           <div id="booking-list" class="booking-list" aria-busy="false"></div>
           <nav class="pagination" aria-label="Phân trang vé">

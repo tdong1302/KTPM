@@ -882,6 +882,38 @@ main {
   gap: 0.8rem;
 }
 
+.reservation-section {
+  margin-bottom: 2rem;
+  border: 1px solid var(--line);
+}
+
+.reservation-heading {
+  display: flex;
+  gap: 1rem;
+  align-items: start;
+  justify-content: space-between;
+}
+
+.reservation-heading h2,
+.section-title {
+  margin: 0;
+}
+
+.reservation-limitation {
+  max-width: 70ch;
+}
+
+.reservation-countdown {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--primary-dark);
+  font-size: 0.78rem;
+}
+
+.reservation-card[aria-busy="true"] {
+  opacity: 0.7;
+}
+
 .booking-card {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(6rem, 0.6fr)) auto;
@@ -1127,11 +1159,28 @@ main {
 
 .booking-form {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(8rem, 1fr) auto;
   gap: 0.7rem;
   align-items: end;
   padding-top: 1.2rem;
   border-top: 1px solid var(--line);
+}
+
+.ticket-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.booking-form .form-message {
+  grid-column: 1 / -1;
+}
+
+.availability-message {
+  margin-top: 1.2rem;
+  padding: 0.9rem 1rem;
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
 }
 
 .auth-prompt {
@@ -1341,8 +1390,14 @@ main {
   }
 
   .booking-card > :first-child,
-  .booking-actions {
+  .booking-actions,
+  .reservation-heading {
     grid-column: 1 / -1;
+  }
+
+  .reservation-heading {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .site-footer {

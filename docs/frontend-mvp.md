@@ -3,8 +3,9 @@
 ## 1. Mục đích và phạm vi
 
 Frontend MVP là giao diện tiếng Việt dành cho người dùng cuối của EventHub. Mục tiêu là trình diễn
-trực quan các luồng REST API đã có: đăng ký, đăng nhập, khám phá sự kiện, tạo/chỉnh sửa/phát hành sự kiện,
-đặt vé và hủy vé. Frontend không bổ sung quy tắc nghiệp vụ hoặc endpoint mới.
+trực quan các luồng REST API đã có: đăng ký, đăng nhập, khám phá sự kiện, tạo/chỉnh sửa/phát hành sự
+kiện, đặt vé, giữ chỗ có thời hạn và hủy vé. Frontend không bổ sung quy tắc nghiệp vụ hoặc endpoint
+mới.
 
 Giao diện được phục vụ cùng nguồn với FastAPI tại:
 
@@ -68,12 +69,18 @@ docker compose down
 
 1. Đăng ký với vai trò **Người tham dự** hoặc đăng nhập.
 2. Tìm sự kiện theo từ khóa, thành phố, danh mục; chọn cách sắp xếp và chuyển trang.
-3. Mở chi tiết sự kiện `PUBLISHED`, nhập số lượng 1–10 và đặt vé.
-4. Quan sát số vé còn lại được làm mới từ API.
-5. Mở **Vé của tôi**, xem chi tiết giá, số lượng, thời gian và trạng thái.
+3. Mở chi tiết sự kiện `PUBLISHED`, nhập số lượng 1–10 rồi chọn **Đặt vé ngay** để giữ luồng direct
+   booking hiện có, hoặc **Giữ chỗ 10 phút**.
+4. Với giữ chỗ, mở **Vé của tôi** để xem trạng thái server, thời hạn và đồng hồ đếm ngược hỗ trợ;
+   chọn xác nhận để tạo booking hoặc hủy để hoàn tồn kho.
+5. Sau xác nhận, card giữ chỗ hiển thị mã booking và danh sách **Vé đã xác nhận** được tải lại. Sau
+   mọi mutation, inventory sự kiện và trạng thái giữ chỗ được đọc lại từ API.
 6. Hủy booking `CONFIRMED`; danh sách và tồn kho sự kiện được tải lại.
 
-Frontend dùng validation HTML để phản hồi sớm, nhưng kết quả backend luôn là quyết định cuối cùng.
+Frontend dùng validation HTML và khóa nút trong lúc request chạy để phản hồi sớm, nhưng kết quả
+backend luôn là quyết định cuối cùng. Đồng hồ phía client không tự đổi trạng thái reservation và
+không khóa nút xác nhận chỉ vì đồng hồ thiết bị đã tới `expires_at`; request xác nhận vẫn được gửi
+để server quyết định reservation còn hiệu lực hay đã hết hạn.
 
 ## 6. Workflow ORGANIZER
 
@@ -103,13 +110,17 @@ công khai tự loại event và form đặt vé không còn xuất hiện vì f
 - Lỗi xác thực ở request bảo vệ sẽ xóa token, xóa UI bảo vệ và đưa người dùng về đăng nhập.
 - Đăng xuất xóa token và dữ liệu giao diện gắn với tài khoản.
 - Public registration chỉ hiển thị `USER` và `ORGANIZER`; không hiển thị `ADMIN`.
+- Do API chưa có endpoint liệt kê reservation, frontend lưu tối đa 20 reservation ID theo user trong
+  `sessionStorage` để khôi phục trong đúng phiên/tab. Đây không phải JWT và không được mô tả là lịch
+  sử đầy đủ; mỗi ID luôn được đọc lại qua API có kiểm tra owner.
 
 ## 8. Xử lý lỗi
 
-`api.js` chuẩn hóa lỗi mạng và các trạng thái `401`, `403`, `404`, `409`, `422`, `5xx`. Mã và mô tả
-backend được chuyển thành thông báo tiếng Việt, đồng thời giữ phần chi tiết hữu ích. Form hiển thị
-lỗi inline, tác vụ toàn cục dùng live-region toast. Nút submit bị khóa trong lúc request chạy để
-tránh gửi trùng.
+`api.js` chuẩn hóa lỗi mạng và các trạng thái `401`, `403`, `404`, `409`, `422`, `429`, `5xx`. Mã và
+mô tả backend được chuyển thành thông báo tiếng Việt, đồng thời giữ phần chi tiết hữu ích. Với
+`429`, frontend đọc `Retry-After`, báo thời gian chờ và yêu cầu người dùng tự thử lại; không tự gửi
+lại mutation không idempotent. Form hiển thị lỗi inline, tác vụ toàn cục dùng live-region toast.
+Toàn bộ nút mutation liên quan bị khóa trong lúc request chạy để tránh gửi trùng.
 
 ## 9. Accessibility và responsive
 
@@ -139,12 +150,17 @@ scripts\run-tests.cmd --with-db --junitxml=test-results.xml --cov=app --cov-repo
 ```
 
 Test delivery kiểm tra HTML shell, MIME type của CSS/JavaScript, route API/docs, traversal, asset
-404 và số operation OpenAPI.
+404, số operation OpenAPI, boundary USER, endpoint/state của reservation, session-only recovery và
+xử lý `Retry-After`. Test integration reservation hiện có tiếp tục kiểm tra ownership, xác nhận tạo
+booking, hủy/hoàn tồn kho và hết hạn.
 
 ## 11. Giới hạn do API hiện tại
 
 - Không có API chuyển sự kiện sang `COMPLETED`.
 - Không có danh sách/search booking toàn hệ thống cho `ADMIN`.
+- Không có endpoint liệt kê reservation của USER. Vì vậy phần **Giữ chỗ gần đây** chỉ khôi phục các
+  ID được tạo trong phiên trình duyệt hiện tại, tối đa 20 mục; xóa dữ liệu phiên hoặc đổi thiết bị sẽ
+  không thể khôi phục danh sách này từ frontend.
 - Danh mục chỉ trả sự kiện đã phát hành và chưa kết thúc; draft/cancelled không hiển thị công khai.
 - API không khai báo đơn vị tiền tệ, nên giao diện hiển thị số tiền đúng dữ liệu mà không tự gắn mã
   tiền tệ.
@@ -152,7 +168,7 @@ Test delivery kiểm tra HTML shell, MIME type của CSS/JavaScript, route API/d
 ## 12. Tính năng hoãn rõ ràng
 
 Thanh toán, QR, thông báo, realtime/WebSocket, refresh token, HttpOnly cookie, upload ảnh, frontend
-framework, Node build pipeline, async SQLAlchemy, cache/Redis và tối ưu Phase 2 đều nằm ngoài MVP.
+framework, Node build pipeline, async SQLAlchemy và cache/Redis đều nằm ngoài phạm vi hiện tại.
 
 ## 13. Flow trình bày đề xuất
 
@@ -162,6 +178,8 @@ framework, Node build pipeline, async SQLAlchemy, cache/Redis và tối ưu Phas
 4. Mở **Chỉnh sửa**, đổi tiêu đề/địa điểm, lưu và quan sát card được tải lại.
 5. Lọc trạng thái `DRAFT`, phát hành sự kiện và xác nhận nút chỉnh sửa biến mất.
 6. Đăng xuất; đăng ký `USER` và xác nhận không có control tổ chức.
-7. Mở event, đặt hai vé và chỉ ra inventory giảm.
-8. Mở **Vé của tôi**, xem chi tiết và hủy; quay lại event để thấy inventory phục hồi.
-9. Thử mật khẩu sai để minh họa lỗi inline; đăng xuất để xác nhận UI bảo vệ được xóa.
+7. Mở event, giữ hai vé và chỉ ra inventory giảm; mở **Vé của tôi** để xem thời hạn server.
+8. Xác nhận giữ chỗ, xem booking vừa xuất hiện và hủy booking nếu cần; tạo thêm giữ chỗ rồi hủy để
+   thấy inventory phục hồi.
+9. Đặt vé trực tiếp để chứng minh workflow cũ vẫn hoạt động.
+10. Thử mật khẩu sai để minh họa lỗi inline; đăng xuất để xác nhận UI bảo vệ được xóa.
