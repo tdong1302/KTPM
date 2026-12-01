@@ -56,6 +56,12 @@ fields/redaction, route template không chứa resource ID, in-flight cleanup sa
 success/failure, metrics endpoint và SQL timing semantics. Readiness failure dùng engine lỗi có kiểm
 soát và khẳng định liveness vẫn `UP`.
 
+`test_rate_limiting.py` kiểm tra limit, expiry, `Retry-After`, 100 check đồng thời, hard state bound,
+key độc lập và peer-IP validation bằng fake clock. Integration bao phủ năm route được bảo vệ, `429`,
+identity anonymous/authenticated, header proxy không tin cậy, các operational/static path không bị
+ảnh hưởng, inventory không đổi khi request bị chặn, và log/metric không lộ key material. Mỗi app
+fixture sở hữu limiter riêng nên suite không phụ thuộc thứ tự.
+
 Điểm đáng chú ý:
 [`test_auth_and_middleware.py`](../tests/integration/test_auth_and_middleware.py) duyệt qua **toàn
 bộ 9 route được bảo vệ** bằng `parametrize` và khẳng định cả trường hợp không token lẫn token rác

@@ -35,6 +35,8 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from benchmark.support import (  # noqa: E402
     aggregate_endpoints,
     aggregate_repetitions,
+    benchmark_rate_limit_environment,
+    benchmark_rate_limit_policy,
     file_sha256,
     median_summary,
     parse_locust_stats,
@@ -218,7 +220,7 @@ class ResourceSampler:
             writer.writerows(self.samples)
 
 
-def benchmark_environment(database_url: str) -> dict[str, str]:
+def benchmark_environment(database_url: str, *, capacity_mode: bool) -> dict[str, str]:
     return {
         **os.environ,
         "DATABASE_URL": database_url,
@@ -229,6 +231,7 @@ def benchmark_environment(database_url: str) -> dict[str, str]:
         "BCRYPT_ROUNDS": "12",
         "JWT_SECRET": "benchmark-ephemeral-secret-at-least-32-characters",
         "ENVIRONMENT": "benchmark",
+        **benchmark_rate_limit_environment(capacity_mode),
     }
 
 
@@ -298,11 +301,12 @@ def run_once(
     output_dir: Path,
     base_url: str,
     database_url: str,
+    capacity_mode: bool,
 ) -> dict[str, Any]:
     tag = f"{scenario_name}-u{users}-r{repetition}"
     run_dir = output_dir / tag
     run_dir.mkdir(parents=True, exist_ok=True)
-    env = benchmark_environment(database_url)
+    env = benchmark_environment(database_url, capacity_mode=capacity_mode)
     seed_database(events, env)
 
     parsed_url = urlsplit(base_url)
@@ -500,6 +504,7 @@ def provenance(database_url: str, args: argparse.Namespace) -> dict[str, Any]:
         "application_workers": 1,
         "sqlalchemy_pool": {"pool_size": 5, "max_overflow": 10, "timeout_seconds": 30},
         "database": identity,
+        "rate_limiting": benchmark_rate_limit_policy(args.capacity_mode),
         "seed": {"random_seed": 20260920, "clock_utc": "2030-01-01T12:00:00+00:00"},
         "warmup_seconds": args.warm_up,
         "repetitions": args.repetitions,
@@ -507,6 +512,11 @@ def provenance(database_url: str, args: argparse.Namespace) -> dict[str, Any]:
 
 
 def write_markdown_summary(payload: dict[str, Any], path: Path) -> None:
+    rate_limiting = payload["provenance"]["rate_limiting"]
+    policy_summary = ", ".join(
+        f"{name}={policy['requests']}/{policy['window_seconds']}s"
+        for name, policy in rate_limiting["policies"].items()
+    )
     lines = [
         "# Generated benchmark summary",
         "",
@@ -514,6 +524,9 @@ def write_markdown_summary(payload: dict[str, Any], path: Path) -> None:
         f"- Finished (UTC): `{payload['finished_at_utc']}`",
         f"- Git commit: `{payload['provenance']['git_commit']}`",
         f"- Dirty worktree recorded: `{payload['provenance']['git_dirty']}`",
+        f"- Rate-limit mode: `{rate_limiting['mode']}`",
+        f"- Rate-limit enforcement enabled: `{rate_limiting['enforcement_enabled']}`",
+        f"- Effective rate-limit policies: `{policy_summary}`",
         "- Pool wait: `NOT YET MEASURED` (requires application-level instrumentation)",
         "",
         "| Scenario | Concurrency | Repetitions | Median req/s | Median p95 ms | Median error |",
@@ -570,6 +583,14 @@ def main() -> int:
     parser.add_argument("--s4-levels", type=parse_levels, default=parse_levels("1,5,10,20,40,80"))
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/benchmarks"))
     parser.add_argument("--smoke", action="store_true", help="2 s warm-up, 5 s runs, one repeat")
+    parser.add_argument(
+        "--capacity-mode",
+        action="store_true",
+        help=(
+            "use explicit high local limits for capacity comparison while keeping "
+            "rate-limit enforcement active"
+        ),
+    )
     parser.add_argument("--keep-postgres", action="store_true")
     args = parser.parse_args()
 
@@ -622,6 +643,7 @@ def main() -> int:
                         output_dir=output_dir,
                         base_url=args.base_url,
                         database_url=database_url,
+                        capacity_mode=args.capacity_mode,
                     )
                     for repetition in range(1, args.repetitions + 1)
                 ]
@@ -646,6 +668,7 @@ def main() -> int:
                         output_dir=output_dir,
                         base_url=args.base_url,
                         database_url=database_url,
+                        capacity_mode=args.capacity_mode,
                     )
                     for repetition in range(1, args.repetitions + 1)
                 ]

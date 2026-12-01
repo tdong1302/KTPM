@@ -230,6 +230,27 @@ Không có metric pool acquisition wait. `checkout` callback chạy sau acquisit
 `Pool.connect()` call tại composition boundary bằng timer monotonic, kiểm chứng dưới pool contention
 và so sánh semantics/overhead trước khi đưa vào; không dùng private API hoặc eager checkout.
 
+## Rate Limiting (Phase 2)
+
+`app.application.rate_limiting` khai báo port và value objects thuần Python.
+`app.infrastructure.rate_limiting.InMemoryRateLimiter` là adapter fixed-window dùng lock, clock
+injectable, expiry và hard memory bound. `app.api.rate_limiting` sở hữu policy HTTP, key construction
+và phản hồi `429`; router gọi nó trước application service nên request bị chặn không mở Unit of Work
+và không thay đổi tồn kho.
+
+Key anonymous chỉ lấy peer IP đã validate. Login kiểm tra hai fixed window độc lập: 20/60 giây theo
+peer IP trước, rồi 5/60 giây theo peer IP ghép digest của email chuẩn hóa. Lớp đầu ngăn đổi email để
+né giới hạn; lớp sau giữ bảo vệ chặt theo tài khoản. Shared NAT chia sẻ quota IP và có thể gây `429`
+cho người dùng hợp lệ khi cả mạng đăng nhập dồn dập. Route tạo booking/reservation dùng principal đã
+verify và event ID. Raw key không được log hoặc đưa vào
+metric label. Uvicorn entrypoint tắt proxy-header processing vì deployment hiện chưa khai báo reverse
+proxy tin cậy.
+
+Adapter là state cục bộ của từng app instance. Dockerfile hiện chạy một Uvicorn process nên thiết kế
+đáp ứng môi trường development hiện tại, nhưng không tuyên bố quota chung giữa nhiều worker/host.
+Khi đạt hard bound, adapter xóa entry hết hạn trước rồi mới LRU-evict để giữ memory hữu hạn. Đây là
+lớp chống abuse best-effort, không thay thế transaction, row lock hoặc PostgreSQL constraint.
+
 ## RES-01 — Giữ chỗ có thời hạn
 
 `ReservationService` dùng cùng Unit of Work và khóa dòng sự kiện với luồng đặt vé trực tiếp.

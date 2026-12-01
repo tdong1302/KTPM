@@ -21,6 +21,13 @@ def test_local_environment_allows_documented_development_defaults() -> None:
     assert settings.event_completion_poll_seconds == 60
     assert settings.event_completion_batch_size == 100
     assert settings.observability_log_format == "json"
+    assert settings.rate_limit_max_entries == 10_000
+    assert settings.rate_limit_login_requests == 5
+    assert settings.rate_limit_login_ip_requests == 20
+    assert settings.rate_limit_registration_requests == 3
+    assert settings.rate_limit_event_search_requests == 60
+    assert settings.rate_limit_booking_create_requests == 6
+    assert settings.rate_limit_reservation_create_requests == 6
 
 
 def test_production_rejects_the_development_jwt_secret() -> None:
@@ -52,6 +59,19 @@ def test_production_accepts_a_private_jwt_secret() -> None:
         ("event_completion_batch_size", 0),
         ("event_completion_batch_size", 1001),
         ("observability_log_format", "xml"),
+        ("rate_limit_max_entries", 99),
+        ("rate_limit_login_requests", 0),
+        ("rate_limit_login_window_seconds", 0),
+        ("rate_limit_login_ip_requests", 0),
+        ("rate_limit_login_ip_window_seconds", 0),
+        ("rate_limit_registration_requests", 0),
+        ("rate_limit_registration_window_seconds", 0),
+        ("rate_limit_event_search_requests", 0),
+        ("rate_limit_event_search_window_seconds", 0),
+        ("rate_limit_booking_create_requests", 0),
+        ("rate_limit_booking_create_window_seconds", 0),
+        ("rate_limit_reservation_create_requests", 0),
+        ("rate_limit_reservation_create_window_seconds", 0),
     ],
 )
 def test_invalid_operational_limits_are_rejected(field: str, value: int | str) -> None:

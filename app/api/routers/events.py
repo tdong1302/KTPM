@@ -4,9 +4,15 @@ GET /api/events and GET /api/events/{id} are public; everything else is protecte
 AuthenticationMiddleware. Ownership rules are enforced by the business layer.
 """
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Query, Request, Response, status
 
-from app.api.deps import CurrentUser, EventServiceDep, OptionalUser
+from app.api.deps import CurrentUser, EventServiceDep, OptionalUser, RateLimiterDep
+from app.api.rate_limiting import (
+    EVENT_SEARCH_POLICY,
+    RATE_LIMITED_RESPONSE,
+    anonymous_key,
+    enforce_rate_limit,
+)
 from app.api.schemas.common import ErrorResponse, PageResponse
 from app.api.schemas.events import CreateEventRequest, EventResponse, UpdateEventRequest
 from app.application.event_service import CreateEventCommand, UpdateEventCommand
@@ -45,9 +51,12 @@ def to_event_response(event: Event) -> EventResponse:
     "",
     response_model=PageResponse[EventResponse],
     summary="Browse published events (public)",
+    responses=RATE_LIMITED_RESPONSE,
 )
 def list_events(
+    request: Request,
     service: EventServiceDep,
+    limiter: RateLimiterDep,
     q: str | None = Query(default=None, description="Free text over title and description"),
     city: str | None = None,
     category: str | None = None,
@@ -56,6 +65,9 @@ def list_events(
     sort_by: str = Query(default="start_time", pattern="^(start_time|price|created_at)$"),
     sort_dir: str = Query(default="asc", pattern="^(asc|desc)$"),
 ) -> PageResponse[EventResponse]:
+    enforce_rate_limit(
+        request, limiter, policy_name=EVENT_SEARCH_POLICY, key=anonymous_key(request)
+    )
     result = service.search_public(
         EventQuery(
             q=q, city=city, category=category, sort_by=sort_by, sort_desc=sort_dir == "desc"

@@ -23,6 +23,73 @@ class BenchmarkDataError(ValueError):
     """Raised when generated benchmark data is empty or malformed."""
 
 
+CAPACITY_RATE_LIMIT = 1_000_000
+RATE_LIMIT_POLICIES = {
+    "auth_login": ("RATE_LIMIT_LOGIN_REQUESTS", 5, "RATE_LIMIT_LOGIN_WINDOW_SECONDS", 60),
+    "auth_login_ip": (
+        "RATE_LIMIT_LOGIN_IP_REQUESTS",
+        20,
+        "RATE_LIMIT_LOGIN_IP_WINDOW_SECONDS",
+        60,
+    ),
+    "auth_registration": (
+        "RATE_LIMIT_REGISTRATION_REQUESTS",
+        3,
+        "RATE_LIMIT_REGISTRATION_WINDOW_SECONDS",
+        300,
+    ),
+    "public_event_search": (
+        "RATE_LIMIT_EVENT_SEARCH_REQUESTS",
+        60,
+        "RATE_LIMIT_EVENT_SEARCH_WINDOW_SECONDS",
+        60,
+    ),
+    "booking_create": (
+        "RATE_LIMIT_BOOKING_CREATE_REQUESTS",
+        6,
+        "RATE_LIMIT_BOOKING_CREATE_WINDOW_SECONDS",
+        60,
+    ),
+    "reservation_create": (
+        "RATE_LIMIT_RESERVATION_CREATE_REQUESTS",
+        6,
+        "RATE_LIMIT_RESERVATION_CREATE_WINDOW_SECONDS",
+        60,
+    ),
+}
+
+
+def benchmark_rate_limit_policy(capacity_mode: bool) -> dict[str, Any]:
+    policies = {
+        name: {
+            "requests": CAPACITY_RATE_LIMIT if capacity_mode else default_requests,
+            "window_seconds": default_window,
+        }
+        for name, (
+            _request_variable,
+            default_requests,
+            _window_variable,
+            default_window,
+        ) in RATE_LIMIT_POLICIES.items()
+    }
+    return {
+        "mode": "capacity" if capacity_mode else "enforced",
+        "enforcement_enabled": True,
+        "scope": "spawned local benchmark API process",
+        "policies": policies,
+    }
+
+
+def benchmark_rate_limit_environment(capacity_mode: bool) -> dict[str, str]:
+    policy = benchmark_rate_limit_policy(capacity_mode)
+    environment: dict[str, str] = {}
+    for name, (request_variable, _, window_variable, _) in RATE_LIMIT_POLICIES.items():
+        effective = policy["policies"][name]
+        environment[request_variable] = str(effective["requests"])
+        environment[window_variable] = str(effective["window_seconds"])
+    return environment
+
+
 @dataclass(frozen=True)
 class LocustStats:
     total_requests: int

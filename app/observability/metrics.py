@@ -107,6 +107,7 @@ class MetricsRegistry:
             "eventhub_http_request_duration_seconds": ("method", "route"),
             "eventhub_http_requests_in_flight": ("method", "route"),
             "eventhub_http_unhandled_exceptions_total": ("method", "route"),
+            "eventhub_rate_limit_decisions_total": ("policy", "outcome"),
             "eventhub_db_queries_total": ("outcome",),
             "eventhub_db_query_duration_seconds": ("outcome",),
         }

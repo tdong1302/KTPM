@@ -1,8 +1,14 @@
 """Authenticated ticket reservation endpoints."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
-from app.api.deps import CurrentUser, ReservationServiceDep
+from app.api.deps import CurrentUser, RateLimiterDep, ReservationServiceDep
+from app.api.rate_limiting import (
+    RATE_LIMITED_RESPONSE,
+    RESERVATION_CREATE_POLICY,
+    actor_event_key,
+    enforce_rate_limit,
+)
 from app.api.schemas.common import ErrorResponse
 from app.api.schemas.reservations import CreateReservationRequest, ReservationResponse
 
@@ -19,10 +25,25 @@ FORBIDDEN = {403: {"model": ErrorResponse, "description": "Reservation belongs t
 CONFLICT = {409: {"model": ErrorResponse, "description": "Inventory or lifecycle conflict"}}
 
 
-@router.post("", response_model=ReservationResponse, status_code=201, responses=CONFLICT)
+@router.post(
+    "",
+    response_model=ReservationResponse,
+    status_code=201,
+    responses={**CONFLICT, **RATE_LIMITED_RESPONSE},
+)
 def reserve_tickets(
-    payload: CreateReservationRequest, service: ReservationServiceDep, principal: CurrentUser
+    payload: CreateReservationRequest,
+    service: ReservationServiceDep,
+    principal: CurrentUser,
+    limiter: RateLimiterDep,
+    request: Request,
 ) -> ReservationResponse:
+    enforce_rate_limit(
+        request,
+        limiter,
+        policy_name=RESERVATION_CREATE_POLICY,
+        key=actor_event_key(principal.user_id, payload.event_id),
+    )
     reservation = service.reserve(principal.user_id, payload.event_id, payload.quantity)
     return ReservationResponse.model_validate(reservation)
 

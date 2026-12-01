@@ -8,8 +8,20 @@ Sau khi thêm observability, so sánh overhead phải dùng lại chính runner 
 PostgreSQL, seed, một Uvicorn worker, pool `5 + 10`, warm-up 30 giây và ba repetition. Tối thiểu:
 
 ```cmd
-scripts\run-benchmark.cmd --scenario s1 --scenario s4
+scripts\run-benchmark.cmd --scenario s1 --scenario s4 --capacity-mode
 ```
+
+Rate Limiting làm cho chế độ mặc định (`enforced`) phù hợp để kiểm tra hành vi bảo mật nhưng không
+phù hợp để so sức chứa: S1 dùng một peer IP và nhanh chóng vượt `60 request / 60 giây` của event
+search. Muốn so sánh capacity với BEFORE, bắt buộc thêm `--capacity-mode`. Runner khi đó đặt limit
+của tất cả policy được bảo vệ thành `1,000,000` trong **chỉ tiến trình API benchmark cục bộ**, vẫn
+chạy cùng adapter/enforcement path và không có bypass header hay cờ tắt Rate Limiting trong app.
+Không có `--capacity-mode`, runner chủ động ghi đè về default bảo mật thay vì kế thừa `.env`.
+
+`baseline-summary.json` và Markdown summary ghi `rate_limiting.mode`,
+`enforcement_enabled` và limit/window hiệu lực của từng policy. Kết quả chỉ được so với BEFORE khi
+provenance ghi `mode=capacity`; chế độ `enforced` được dùng cho smoke bảo mật và có thể chủ động trả
+`429`. Cờ này không được dùng để khởi động production và không làm thay đổi kết quả BEFORE đã commit.
 
 Raw AFTER artifacts vẫn nằm trong `artifacts\benchmarks\` (Git-ignored); chỉ báo cáo so sánh gọn
 được lưu trong docs. So sánh median cùng range repetition cho req/s, p95, p99, CPU, RSS và error

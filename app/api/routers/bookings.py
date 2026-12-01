@@ -1,8 +1,14 @@
 """Booking endpoints. Every route here requires authentication."""
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Request, status
 
-from app.api.deps import BookingServiceDep, CurrentUser
+from app.api.deps import BookingServiceDep, CurrentUser, RateLimiterDep
+from app.api.rate_limiting import (
+    BOOKING_CREATE_POLICY,
+    RATE_LIMITED_RESPONSE,
+    actor_event_key,
+    enforce_rate_limit,
+)
 from app.api.schemas.bookings import BookingResponse, CreateBookingRequest
 from app.api.schemas.common import ErrorResponse, PageResponse
 from app.domain.models import Booking
@@ -37,11 +43,21 @@ def to_booking_response(booking: Booking) -> BookingResponse:
     response_model=BookingResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Book tickets (requires authentication)",
-    responses={**UNAUTHORIZED, **NOT_FOUND, **CONFLICT},
+    responses={**UNAUTHORIZED, **NOT_FOUND, **CONFLICT, **RATE_LIMITED_RESPONSE},
 )
 def create_booking(
-    payload: CreateBookingRequest, service: BookingServiceDep, principal: CurrentUser
+    payload: CreateBookingRequest,
+    service: BookingServiceDep,
+    principal: CurrentUser,
+    limiter: RateLimiterDep,
+    request: Request,
 ) -> BookingResponse:
+    enforce_rate_limit(
+        request,
+        limiter,
+        policy_name=BOOKING_CREATE_POLICY,
+        key=actor_event_key(principal.user_id, payload.event_id),
+    )
     booking = service.book(
         actor_id=principal.user_id, event_id=payload.event_id, quantity=payload.quantity
     )

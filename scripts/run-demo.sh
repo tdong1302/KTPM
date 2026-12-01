@@ -18,7 +18,7 @@ export ENVIRONMENT=demo
 export APP_NAME="EventHub-KTPM Functional Demo"
 
 uv run --frozen python -m uvicorn app.main:app \
-  --host 127.0.0.1 --port "$port" \
+  --host 127.0.0.1 --port "$port" --no-proxy-headers \
   >"$demo_dir/server.stdout.log" 2>"$demo_dir/server.stderr.log" &
 server_pid=$!
 trap 'kill "$server_pid" >/dev/null 2>&1 || true' EXIT

@@ -9,6 +9,39 @@ Mọi response trả header `X-Request-ID`. Client có thể gửi một ID dài
 `A-Z a-z 0-9 . _ : -`; server giữ ID hợp lệ và thay ID thiếu, quá dài hoặc chứa ký tự điều khiển.
 Giữ giá trị này khi báo lỗi để đối chiếu với trường `correlation_id` trong log.
 
+## Rate limiting
+
+Các policy fixed-window dưới đây là lớp chống lạm dụng tại API; PostgreSQL, Unit of Work, row lock
+và constraint vẫn là nguồn quyết định cuối cùng cho tồn kho.
+
+| Route | Policy mặc định | Key trong một API process |
+|---|---:|---|
+| `POST /api/auth/register` | 3 request / 300 giây | peer IP đã validate |
+| `POST /api/auth/login` | 5 request / 60 giây | peer IP + SHA-256 của email đã trim/casefold |
+| `POST /api/auth/login` | 20 request / 60 giây | peer IP, độc lập với email |
+| `GET /api/events` | 60 request / 60 giây | peer IP đã validate |
+| `POST /api/bookings` | 6 request / 60 giây | user ID từ JWT đã verify + event ID |
+| `POST /api/reservations` | 6 request / 60 giây | user ID từ JWT đã verify + event ID |
+
+Vượt giới hạn trả `429`, body `{"code":"HTTP_429","message":"rate limit exceeded"}` và header
+`Retry-After` là số giây nguyên dương. `/health`, `/ready`, `/metrics`, `/app/`, các action khác của
+booking/reservation và worker không bị giới hạn bởi các policy này.
+
+Ứng dụng chỉ dùng địa chỉ peer trong ASGI scope. Các entrypoint Uvicorn của repository tắt proxy
+header; `X-Forwarded-For`, `Forwarded` và header tương tự do client gửi không thay đổi key. Khi triển
+khai sau reverse proxy tin cậy, phải cấu hình trust boundary tại server/proxy một cách rõ ràng trước
+khi bật xử lý forwarded header.
+
+State có expiry và hard bound `RATE_LIMIT_MAX_ENTRIES`, nhưng nằm riêng trong từng process. Cấu hình
+hiện tại chỉ chạy một API worker; nhiều worker sẽ có quota độc lập và cần adapter phân tán trong một
+task khác nếu muốn bảo đảm toàn deployment. Email, IP, user ID, event ID và rate-limit key không đi
+vào log hoặc metric label; metric chỉ dùng `policy` và `outcome` hữu hạn.
+
+Hai policy login được kiểm tra theo thứ tự IP trước, rồi IP+email. Vì vậy đổi email không vượt được
+ngưỡng tổng theo IP; đồng thời một tài khoản cụ thể vẫn có ngưỡng chặt hơn. Đánh đổi là tối đa 20
+lần thử đăng nhập/phút được chia sẻ bởi mọi người dùng sau cùng một NAT/proxy, nên một mạng dùng
+chung có thể tạm thời nhận `429` dù từng tài khoản chưa vượt 5 lần.
+
 ## Xác thực
 
 Gọi `POST /api/auth/login` để lấy `access_token`, rồi gửi kèm mọi request được bảo vệ:

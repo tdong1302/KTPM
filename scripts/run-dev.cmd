@@ -37,7 +37,7 @@ echo Starting EventHub at http://127.0.0.1:8000
 echo Frontend: http://127.0.0.1:8000/app/
 echo Swagger:  http://127.0.0.1:8000/docs
 echo Health:   http://127.0.0.1:8000/health
-uv run --frozen python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+uv run --frozen python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --no-proxy-headers
 set "APP_EXIT=%ERRORLEVEL%"
 popd
 exit /b %APP_EXIT%

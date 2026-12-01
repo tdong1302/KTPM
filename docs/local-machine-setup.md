@@ -88,6 +88,14 @@ file should use `ENVIRONMENT=local`, PostgreSQL on port 5432, and `DB_AUTO_CREAT
 owns the PostgreSQL schema. Never paste its JWT secret, password, or full database URL into logs or
 reports.
 
+Rate-limit defaults are listed in `.env.example`. Limits and window seconds are configurable per
+protected route. Login has both a 5/60-second peer-IP-plus-account limit and an independent
+20/60-second peer-IP limit; the latter is shared by users behind one NAT.
+`RATE_LIMIT_MAX_ENTRIES=10000` bounds per-process state. The local and Docker
+entrypoints use `--no-proxy-headers`, so client-supplied forwarding headers are ignored. This is the
+safe default while no trusted reverse proxy is configured. The in-memory quota is not shared across
+multiple Uvicorn workers.
+
 To confirm only that the file is ignored:
 
 ```cmd
