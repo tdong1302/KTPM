@@ -5,6 +5,7 @@ const STATUS_MESSAGES = {
   404: "Không tìm thấy dữ liệu được yêu cầu.",
   409: "Thao tác xung đột với trạng thái hiện tại.",
   422: "Thông tin gửi lên chưa hợp lệ.",
+  429: "Bạn thao tác quá nhanh. Vui lòng chờ trước khi thử lại.",
 };
 
 const CODE_MESSAGES = {
@@ -17,19 +18,37 @@ const CODE_MESSAGES = {
   CONFLICT: "Thao tác không thể hoàn tất ở trạng thái hiện tại.",
   REQUEST_VALIDATION_ERROR: "Vui lòng kiểm tra lại các trường thông tin.",
   VALIDATION_ERROR: "Thông tin chưa đáp ứng quy tắc nghiệp vụ.",
+  RESERVATION_EXPIRED: "Lượt giữ chỗ đã hết hạn.",
+};
+
+const DETAIL_MESSAGES = {
+  "not enough tickets available": "Số vé còn lại không đủ cho yêu cầu này.",
+  "event is not open for booking": "Sự kiện hiện không mở bán vé.",
+  "event has already started": "Sự kiện đã bắt đầu.",
+  "reservation is no longer active": "Lượt giữ chỗ đã được xác nhận hoặc hủy trước đó.",
 };
 
 export class ApiError extends Error {
-  constructor(message, { status = 0, code = "NETWORK_ERROR", detail = "" } = {}) {
+  constructor(
+    message,
+    { status = 0, code = "NETWORK_ERROR", detail = "", retryAfter = null } = {},
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.detail = detail;
+    this.retryAfter = retryAfter;
   }
 }
 
-function readableMessage(status, code, detail) {
+function readableMessage(status, code, detail, retryAfter) {
+  if (status === 429) {
+    const wait = retryAfter ? ` khoảng ${retryAfter} giây` : "";
+    return `Bạn thao tác quá nhanh. Vui lòng chờ${wait} rồi tự thử lại.`;
+  }
+  const translatedDetail = DETAIL_MESSAGES[detail.toLowerCase()];
+  if (translatedDetail) return translatedDetail;
   const base = CODE_MESSAGES[code] || STATUS_MESSAGES[status] || "Đã có lỗi không mong đợi.";
   if (!detail || detail.toLowerCase() === base.toLowerCase()) {
     return base;
@@ -89,13 +108,18 @@ export class ApiClient {
     if (!response.ok) {
       const code = payload && typeof payload === "object" ? payload.code : `HTTP_${response.status}`;
       const detail = payload && typeof payload === "object" ? payload.message || "" : "";
+      const retryAfterHeader = response.headers.get("retry-after");
+      const retryAfter = /^\d+$/.test(retryAfterHeader || "")
+        ? Number(retryAfterHeader)
+        : null;
       if (response.status === 401 && auth && this.token && this.onUnauthorized) {
         this.onUnauthorized({ code, detail });
       }
-      throw new ApiError(readableMessage(response.status, code, detail), {
+      throw new ApiError(readableMessage(response.status, code, detail, retryAfter), {
         status: response.status,
         code,
         detail,
+        retryAfter,
       });
     }
 

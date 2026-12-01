@@ -4,6 +4,8 @@ const STATUS_LABELS = {
   CANCELLED: "Đã hủy",
   COMPLETED: "Đã kết thúc",
   CONFIRMED: "Đã xác nhận",
+  RESERVED: "Đang giữ chỗ",
+  EXPIRED: "Đã hết hạn",
 };
 
 export function element(tag, options = {}, children = []) {

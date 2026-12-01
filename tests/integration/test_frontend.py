@@ -103,3 +103,57 @@ def test_frontend_renders_completed_status_without_mutation_actions(client):
     assert 'else if (event.status === "PUBLISHED")' in application
     assert "statusBadge(event.status" in application
     assert 'event.status === "PUBLISHED" && !soldOut' in application
+
+
+def test_frontend_reservation_workflow_matches_the_existing_api(client):
+    shell = client.get("/app/").text
+    application = client.get("/app/assets/app.js").text
+    ui = client.get("/app/assets/ui.js").text
+    spec = client.get("/openapi.json").json()
+
+    assert 'id="reservation-list"' in shell
+    assert 'id="refresh-reservations"' in shell
+    assert "không phải toàn bộ lịch sử" in shell
+    assert "/api/reservations" in spec["paths"]
+    assert "/api/reservations/{reservation_id}" in spec["paths"]
+    assert "/api/reservations/{reservation_id}/confirm" in spec["paths"]
+    assert '"/api/reservations"' in application
+    assert "api.post(`/api/reservations/${reservationId}/confirm`" in application
+    assert "api.delete(`/api/reservations/${reservationId}`" in application
+    assert 'reservation.status === "RESERVED"' in application
+    assert 'reservation.status === "CONFIRMED"' in application
+    assert 'RESERVED: "Đang giữ chỗ"' in ui
+    assert 'EXPIRED: "Đã hết hạn"' in ui
+
+
+def test_frontend_reservations_are_user_only_and_recovered_within_the_session(client):
+    application = client.get("/app/assets/app.js").text
+
+    assert 'session.user?.role !== "USER"' in application
+    assert 'session.user.role === "USER" && event.status === "PUBLISHED"' in application
+    assert "const RESERVATION_STORAGE_LIMIT = 20;" in application
+    assert "sessionStorage.getItem(key)" in application
+    assert "sessionStorage.setItem(key" in application
+    assert "localStorage" not in application
+    assert '"/api/bookings"' in application
+
+
+def test_frontend_surfaces_retry_after_without_retrying_mutations(client):
+    api_client = client.get("/app/assets/api.js").text
+    application = client.get("/app/assets/app.js").text
+
+    assert 'response.headers.get("retry-after")' in api_client
+    assert "status === 429" in api_client
+    assert "rồi tự thử lại" in api_client
+    assert "retryAfter" in api_client
+    assert "setTimeout(() => api." not in application
+
+
+def test_frontend_clock_skew_does_not_block_active_reservation_confirmation(client):
+    application = client.get("/app/assets/app.js").text
+
+    assert 'reservation.status === "RESERVED"' in application
+    assert 'text: "Xác nhận giữ chỗ"' in application
+    assert "api.post(`/api/reservations/${reservationId}/confirm`" in application
+    assert "reservationDeadlinePassed" not in application
+    assert "confirmButton.disabled = true" not in application
