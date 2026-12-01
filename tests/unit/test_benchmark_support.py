@@ -4,10 +4,13 @@ from pathlib import Path
 import pytest
 
 from benchmark.support import (
+    CAPACITY_RATE_LIMIT,
     BenchmarkDataError,
     HttpResultCounter,
     aggregate_endpoints,
     aggregate_repetitions,
+    benchmark_rate_limit_environment,
+    benchmark_rate_limit_policy,
     classify_http_result,
     parse_locust_stats,
     redact_url,
@@ -267,3 +270,36 @@ def test_saturation_is_not_invented_and_detects_threshold_breach() -> None:
         "concurrency": 10,
         "reason": "p95",
     }
+
+
+def test_benchmark_default_mode_uses_enforced_application_limits() -> None:
+    environment = benchmark_rate_limit_environment(False)
+    policy = benchmark_rate_limit_policy(False)
+
+    assert environment["RATE_LIMIT_EVENT_SEARCH_REQUESTS"] == "60"
+    assert environment["RATE_LIMIT_LOGIN_IP_REQUESTS"] == "20"
+    assert policy["mode"] == "enforced"
+    assert policy["enforcement_enabled"] is True
+    assert policy["policies"]["public_event_search"] == {
+        "requests": 60,
+        "window_seconds": 60,
+    }
+
+
+def test_benchmark_capacity_mode_is_explicit_and_keeps_enforcement_enabled() -> None:
+    environment = benchmark_rate_limit_environment(True)
+    policy = benchmark_rate_limit_policy(True)
+
+    assert policy["mode"] == "capacity"
+    assert policy["enforcement_enabled"] is True
+    assert set(policy["policies"]) == {
+        "auth_login",
+        "auth_login_ip",
+        "auth_registration",
+        "public_event_search",
+        "booking_create",
+        "reservation_create",
+    }
+    assert all(item["requests"] == CAPACITY_RATE_LIMIT for item in policy["policies"].values())
+    assert environment["RATE_LIMIT_EVENT_SEARCH_REQUESTS"] == str(CAPACITY_RATE_LIMIT)
+    assert "RATE_LIMIT_DISABLED" not in environment

@@ -1,8 +1,17 @@
 """Authentication endpoints."""
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
 
-from app.api.deps import AuthServiceDep, CurrentUser
+from app.api.deps import AuthServiceDep, CurrentUser, RateLimiterDep
+from app.api.rate_limiting import (
+    LOGIN_IP_POLICY,
+    LOGIN_POLICY,
+    RATE_LIMITED_RESPONSE,
+    REGISTRATION_POLICY,
+    anonymous_key,
+    enforce_rate_limit,
+    login_key,
+)
 from app.api.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserResponse
 from app.api.schemas.common import ErrorResponse
 from app.domain.models import User
@@ -25,9 +34,20 @@ def to_user_response(user: User) -> UserResponse:
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Register a new account (public)",
-    responses={409: {"model": ErrorResponse, "description": "Email already registered"}},
+    responses={
+        409: {"model": ErrorResponse, "description": "Email already registered"},
+        **RATE_LIMITED_RESPONSE,
+    },
 )
-def register(payload: RegisterRequest, service: AuthServiceDep) -> UserResponse:
+def register(
+    payload: RegisterRequest,
+    service: AuthServiceDep,
+    limiter: RateLimiterDep,
+    request: Request,
+) -> UserResponse:
+    enforce_rate_limit(
+        request, limiter, policy_name=REGISTRATION_POLICY, key=anonymous_key(request)
+    )
     user = service.register(
         email=payload.email,
         password=payload.password,
@@ -41,9 +61,21 @@ def register(payload: RegisterRequest, service: AuthServiceDep) -> UserResponse:
     "/login",
     response_model=TokenResponse,
     summary="Exchange credentials for an access token (public)",
-    responses={401: {"model": ErrorResponse, "description": "Invalid credentials"}},
+    responses={
+        401: {"model": ErrorResponse, "description": "Invalid credentials"},
+        **RATE_LIMITED_RESPONSE,
+    },
 )
-def login(payload: LoginRequest, service: AuthServiceDep) -> TokenResponse:
+def login(
+    payload: LoginRequest,
+    service: AuthServiceDep,
+    limiter: RateLimiterDep,
+    request: Request,
+) -> TokenResponse:
+    enforce_rate_limit(request, limiter, policy_name=LOGIN_IP_POLICY, key=anonymous_key(request))
+    enforce_rate_limit(
+        request, limiter, policy_name=LOGIN_POLICY, key=login_key(request, str(payload.email))
+    )
     user, token, expires_in = service.login(email=payload.email, password=payload.password)
     return TokenResponse(access_token=token, expires_in=expires_in, user=to_user_response(user))
 

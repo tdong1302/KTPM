@@ -12,4 +12,4 @@ if (-not $env:DATABASE_URL) {
     $env:DATABASE_URL = "postgresql+psycopg://eventhub:eventhub-local-only@localhost:5432/eventhub_ktpm"
 }
 uv run --frozen python -m alembic upgrade head
-uv run --frozen python -m uvicorn app.main:app --reload --port 8000
+uv run --frozen python -m uvicorn app.main:app --reload --port 8000 --no-proxy-headers

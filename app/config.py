@@ -35,6 +35,20 @@ class Settings(BaseSettings):
 
     observability_log_format: Literal["json", "text"] = "json"
 
+    rate_limit_max_entries: int = Field(default=10_000, ge=100)
+    rate_limit_login_requests: int = Field(default=5, ge=1)
+    rate_limit_login_window_seconds: int = Field(default=60, ge=1)
+    rate_limit_login_ip_requests: int = Field(default=20, ge=1)
+    rate_limit_login_ip_window_seconds: int = Field(default=60, ge=1)
+    rate_limit_registration_requests: int = Field(default=3, ge=1)
+    rate_limit_registration_window_seconds: int = Field(default=300, ge=1)
+    rate_limit_event_search_requests: int = Field(default=60, ge=1)
+    rate_limit_event_search_window_seconds: int = Field(default=60, ge=1)
+    rate_limit_booking_create_requests: int = Field(default=6, ge=1)
+    rate_limit_booking_create_window_seconds: int = Field(default=60, ge=1)
+    rate_limit_reservation_create_requests: int = Field(default=6, ge=1)
+    rate_limit_reservation_create_window_seconds: int = Field(default=60, ge=1)
+
     @model_validator(mode="after")
     def reject_insecure_production_secret(self) -> "Settings":
         if self.environment.strip().lower() in {"prod", "production"}:

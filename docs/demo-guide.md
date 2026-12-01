@@ -121,7 +121,7 @@ $env:DB_AUTO_CREATE="true"
 $env:JWT_SECRET="local-manual-demo-secret-at-least-32-characters"
 $env:BCRYPT_ROUNDS="4"
 $env:ENVIRONMENT="demo"
-uv run --frozen python -m uvicorn app.main:app --reload --port 8000
+uv run --frozen python -m uvicorn app.main:app --reload --port 8000 --no-proxy-headers
 ```
 
 Sau đó mở `http://127.0.0.1:8000/docs` và thao tác theo thứ tự:

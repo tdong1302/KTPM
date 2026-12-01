@@ -2,18 +2,28 @@
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from time import perf_counter
+from time import monotonic, perf_counter
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.api.exception_handlers import register_exception_handlers
 from app.api.middleware import AuthenticationMiddleware, ObservabilityMiddleware
+from app.api.rate_limiting import (
+    BOOKING_CREATE_POLICY,
+    EVENT_SEARCH_POLICY,
+    LOGIN_IP_POLICY,
+    LOGIN_POLICY,
+    REGISTRATION_POLICY,
+    RESERVATION_CREATE_POLICY,
+)
 from app.api.routers import auth, bookings, events, health, operations, reservations
+from app.application.rate_limiting import RateLimitPolicy
 from app.config import Settings, get_settings
 from app.infrastructure.clock import SystemClock
 from app.infrastructure.db import orm  # noqa: F401  (registers tables on Base.metadata)
 from app.infrastructure.db.base import Base, build_engine, build_session_factory
+from app.infrastructure.rate_limiting import InMemoryRateLimiter
 from app.infrastructure.security.bcrypt_hasher import BcryptPasswordHasher
 from app.infrastructure.security.jwt_token_service import JwtTokenService
 from app.observability.logging import configure_eventhub_logging
@@ -79,6 +89,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         algorithm=settings.jwt_algorithm,
         expires_minutes=settings.jwt_expires_minutes,
     )
+    application.state.rate_limiter = InMemoryRateLimiter(
+        monotonic, max_entries=settings.rate_limit_max_entries
+    )
+    application.state.rate_limit_policies = {
+        LOGIN_POLICY: RateLimitPolicy(
+            LOGIN_POLICY,
+            settings.rate_limit_login_requests,
+            settings.rate_limit_login_window_seconds,
+        ),
+        LOGIN_IP_POLICY: RateLimitPolicy(
+            LOGIN_IP_POLICY,
+            settings.rate_limit_login_ip_requests,
+            settings.rate_limit_login_ip_window_seconds,
+        ),
+        REGISTRATION_POLICY: RateLimitPolicy(
+            REGISTRATION_POLICY,
+            settings.rate_limit_registration_requests,
+            settings.rate_limit_registration_window_seconds,
+        ),
+        EVENT_SEARCH_POLICY: RateLimitPolicy(
+            EVENT_SEARCH_POLICY,
+            settings.rate_limit_event_search_requests,
+            settings.rate_limit_event_search_window_seconds,
+        ),
+        BOOKING_CREATE_POLICY: RateLimitPolicy(
+            BOOKING_CREATE_POLICY,
+            settings.rate_limit_booking_create_requests,
+            settings.rate_limit_booking_create_window_seconds,
+        ),
+        RESERVATION_CREATE_POLICY: RateLimitPolicy(
+            RESERVATION_CREATE_POLICY,
+            settings.rate_limit_reservation_create_requests,
+            settings.rate_limit_reservation_create_window_seconds,
+        ),
+    }
 
     register_exception_handlers(application)
 

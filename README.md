@@ -103,6 +103,11 @@ Chi tiết: [docs/architecture.md](docs/architecture.md).
 
 Đáp ứng yêu cầu Pha 1: có đủ `POST`/`GET`/`DELETE`, ≥1 `GET` và ≥1 `POST` yêu cầu xác thực.
 
+Rate limiting in-memory bảo vệ đăng ký, đăng nhập, catalogue sự kiện và hai route tạo booking/
+reservation. Khi vượt ngưỡng API trả `429` cùng `Retry-After` dương; các success response không đổi.
+Giới hạn áp dụng theo từng API process, phù hợp deployment một Uvicorn worker hiện tại nhưng không
+phải quota phân tán. Chi tiết policy và keying ở [docs/api.md](docs/api.md#rate-limiting).
+
 ## 5. Authentication
 
 Toàn bộ việc xác thực nằm ở **một middleware duy nhất**
@@ -156,7 +161,7 @@ Chạy API local:
 ```bash
 docker compose up -d postgres
 uv run alembic upgrade head
-uv run uvicorn app.main:app --reload
+uv run uvicorn app.main:app --reload --no-proxy-headers
 ```
 
 Hoặc dùng `scripts/run-dev.ps1` / `scripts/run-dev.sh`. Để cập nhật dependency có chủ đích, sửa
