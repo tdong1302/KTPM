@@ -61,6 +61,40 @@ class TokenService(Protocol):
 
 
 @runtime_checkable
+class EventReader(Protocol):
+    def get_by_id(self, event_id: int) -> Event | None: ...
+
+    def search(self, query: EventQuery, page: int, size: int) -> tuple[list[Event], int]: ...
+
+
+@runtime_checkable
+class BookingReader(Protocol):
+    def get_by_id(self, booking_id: int) -> Booking | None: ...
+
+    def list_by_user(
+        self, user_id: int, page: int, size: int, status: BookingStatus | None = None
+    ) -> tuple[list[Booking], int]: ...
+
+
+@runtime_checkable
+class ReservationReader(Protocol):
+    def get_by_id(self, reservation_id: int) -> Reservation | None: ...
+
+
+@runtime_checkable
+class QueryContext(Protocol):
+    """Read-only application boundary; the concrete adapter may share UoW session lifecycle."""
+
+    events: EventReader
+    bookings: BookingReader
+    reservations: ReservationReader
+
+    def __enter__(self) -> "QueryContext": ...
+
+    def __exit__(self, exc_type, exc, tb) -> None: ...
+
+
+@runtime_checkable
 class UserRepository(Protocol):
     def add(self, user: User) -> User: ...
 

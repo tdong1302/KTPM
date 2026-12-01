@@ -23,6 +23,7 @@ import pytest
 
 from app.application.booking_service import BookingService
 from app.application.event_service import EventService, UpdateEventCommand
+from app.application.queries import ReservationQueryService
 from app.application.reservation_service import ReservationService
 from app.config import Settings
 from app.domain.enums import BookingStatus, EventStatus, ReservationStatus, UserRole
@@ -395,7 +396,8 @@ def test_concurrent_expiry_and_cancellation_release_once(session_factory, race_c
     expired, other = _race(worker.expire_batch, competing_operation)
 
     assert expired + (other or 0) == 1
-    assert owner.get(hold.id, buyers[0]).status == (
+    query = ReservationQueryService(SqlAlchemyUnitOfWork(session_factory))
+    assert query.get(hold.id, buyers[0]).status == (
         ReservationStatus.EXPIRED if expired or not race_cancel else ReservationStatus.CANCELLED
     )
     assert _read_state(session_factory, event_id) == (1, 0)

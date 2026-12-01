@@ -162,36 +162,3 @@ class TestCancel:
     def test_unknown_booking_is_not_found(self, service):
         with pytest.raises(NotFoundError):
             service.cancel(4242, BUYER_ID, UserRole.USER)
-
-
-class TestRead:
-    def test_list_mine_returns_only_my_bookings(self, service, uow):
-        event = make_event(uow, ORGANIZER_ID, total_tickets=50)
-        service.book(BUYER_ID, event.id, quantity=1)
-        service.book(BUYER_ID, event.id, quantity=2)
-        service.book(OTHER_BUYER_ID, event.id, quantity=1)
-
-        page = service.list_mine(BUYER_ID, page=1, size=10)
-
-        assert page.total == 2
-        assert {b.user_id for b in page.items} == {BUYER_ID}
-
-    def test_list_mine_reports_total_pages(self, service, uow):
-        event = make_event(uow, ORGANIZER_ID, total_tickets=50)
-        for _ in range(5):
-            service.book(BUYER_ID, event.id, quantity=1)
-
-        page = service.list_mine(BUYER_ID, page=1, size=2)
-
-        assert (page.total, page.total_pages, len(page.items)) == (5, 3, 2)
-
-    def test_owner_can_read_a_booking(self, service, uow):
-        event = make_event(uow, ORGANIZER_ID, total_tickets=10)
-        booking = service.book(BUYER_ID, event.id, quantity=1)
-        assert service.get(booking.id, BUYER_ID, UserRole.USER).id == booking.id
-
-    def test_stranger_cannot_read_a_booking(self, service, uow):
-        event = make_event(uow, ORGANIZER_ID, total_tickets=10)
-        booking = service.book(BUYER_ID, event.id, quantity=1)
-        with pytest.raises(ForbiddenError):
-            service.get(booking.id, OTHER_BUYER_ID, UserRole.USER)

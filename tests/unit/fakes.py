@@ -11,6 +11,7 @@ from app.application.ports import EventQuery, TokenClaims
 from app.domain.enums import BookingStatus, EventStatus
 from app.domain.errors import UnauthorizedError
 from app.domain.models import Booking, Event, User
+from app.domain.reservation import Reservation
 
 
 class FakeClock:
@@ -178,11 +179,44 @@ class FakeBookingRepository:
         )
 
 
+class FakeReservationRepository:
+    def __init__(self) -> None:
+        self.rows: dict[int, Reservation] = {}
+        self._next_id = 1
+
+    def add(self, reservation: Reservation) -> Reservation:
+        stored = replace(reservation, id=self._next_id)
+        self.rows[self._next_id] = stored
+        self._next_id += 1
+        return replace(stored)
+
+    def get_by_id(self, reservation_id: int) -> Reservation | None:
+        found = self.rows.get(reservation_id)
+        return replace(found) if found else None
+
+    def get_for_update(self, reservation_id: int) -> Reservation | None:
+        return self.get_by_id(reservation_id)
+
+    def update(self, reservation: Reservation) -> Reservation:
+        self.rows[reservation.id] = replace(reservation)
+        return replace(reservation)
+
+    def list_due_ids(self, now: datetime, limit: int) -> list[int]:
+        return [
+            reservation.id
+            for reservation in sorted(
+                self.rows.values(), key=lambda item: (item.expires_at, item.id)
+            )
+            if reservation.is_due(now)
+        ][:limit]
+
+
 class FakeUnitOfWork:
     def __init__(self) -> None:
         self.users = FakeUserRepository()
         self.events = FakeEventRepository()
         self.bookings = FakeBookingRepository()
+        self.reservations = FakeReservationRepository()
         self.commits = 0
         self.rollbacks = 0
 

@@ -251,6 +251,33 @@ Adapter là state cục bộ của từng app instance. Dockerfile hiện chạy
 Khi đạt hard bound, adapter xóa entry hết hạn trước rồi mới LRU-evict để giữ memory hữu hạn. Đây là
 lớp chống abuse best-effort, không thay thế transaction, row lock hoặc PostgreSQL constraint.
 
+## CQRS-lite query boundary (Phase 2)
+
+CQRS-lite chỉ tách trách nhiệm application, không tách dữ liệu. `app.application.queries` sở hữu
+read orchestration, filtering, pagination, ordering, read authorization và mapping từ domain object
+sang `EventView`, `BookingView`, `ReservationView` thuần Python. `QueryContext` trong
+`app.application.ports` chỉ công khai các reader và lifecycle context, không có `commit()`.
+
+Adapter hiện tại vẫn là `SqlAlchemyUnitOfWork` cùng các SQLAlchemy repository và cùng PostgreSQL.
+Nó đáp ứng `QueryContext` theo structural typing; query service chỉ mở/đóng session và không commit.
+Command service giữ create/update/publish/cancel/delete, row lock và một transaction cho mỗi write.
+Không có read database, projection bất đồng bộ, broker, Event Sourcing hoặc eventual consistency.
+
+Các đường đọc đã tách:
+
+| Query | Query service | Quy tắc được giữ nguyên |
+|---|---|---|
+| Catalogue và event detail | `EventQueryService` | published/upcoming, filter, sort, visibility |
+| Organizer dashboard | `EventQueryService` | role, owner, status, newest-first, pagination |
+| Booking history/detail | `BookingQueryService` | owner/admin, newest-first, pagination |
+| Reservation detail | `ReservationQueryService` | owner-only visibility |
+
+Các read phục vụ trực tiếp mutation vẫn nằm trong command service: booking cancellation phải đọc
+booking, khóa event rồi đọc lại booking dưới lock; reservation confirm/cancel/expiry phải chọn và
+recheck row trong transaction; event delete phải đếm booking active. Tách các bước này thành query
+độc lập sẽ phá biên transaction. `GET /api/auth/me`, health/readiness/metrics và worker batch lookup
+cũng không thuộc event/booking/reservation HTTP query slice nên được giữ nguyên.
+
 ## RES-01 — Giữ chỗ có thời hạn
 
 `ReservationService` dùng cùng Unit of Work và khóa dòng sự kiện với luồng đặt vé trực tiếp.

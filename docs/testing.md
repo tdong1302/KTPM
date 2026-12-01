@@ -62,6 +62,11 @@ identity anonymous/authenticated, header proxy không tin cậy, các operationa
 ảnh hưởng, inventory không đổi khi request bị chặn, và log/metric không lộ key material. Mỗi app
 fixture sở hữu limiter riêng nên suite không phụ thuộc thứ tự.
 
+`test_query_services.py` kiểm tra CQRS-lite boundary không commit, command service không còn expose
+HTTP read use case, read DTO mapping, catalogue filter/sort/pagination, organizer ownership/status,
+booking history ordering/ownership và reservation ownership. Integration suite tiếp tục kiểm tra
+chính các route cũ, nên boundary thay đổi mà HTTP/OpenAPI contract không đổi.
+
 Điểm đáng chú ý:
 [`test_auth_and_middleware.py`](../tests/integration/test_auth_and_middleware.py) duyệt qua **toàn
 bộ 9 route được bảo vệ** bằng `parametrize` và khẳng định cả trường hợp không token lẫn token rác
