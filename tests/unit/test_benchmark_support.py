@@ -12,6 +12,7 @@ from benchmark.support import (
     benchmark_rate_limit_environment,
     benchmark_rate_limit_policy,
     classify_http_result,
+    expected_rate_limit_smoke,
     parse_locust_stats,
     redact_url,
     safe_database_identity,
@@ -107,6 +108,41 @@ def test_http_classification_separates_created_conflict_and_real_errors() -> Non
     assert counter.snapshot() == {"http_201_created": 1, "http_409_conflict": 2}
     counter.reset()
     assert counter.snapshot() == {}
+
+
+def test_http_failure_status_takes_precedence_over_locust_exception() -> None:
+    assert classify_http_result(429, RuntimeError("HTTP 429")) == "http_429_rate_limited"
+    assert classify_http_result(403, RuntimeError("HTTP 403")) == "http_4xx_unexpected"
+    assert classify_http_result(503, RuntimeError("HTTP 503")) == "http_5xx"
+    assert classify_http_result(None, OSError("connection refused")) == "transport_error"
+    assert classify_http_result(0, OSError("connection refused")) == "transport_error"
+    assert classify_http_result(None, TimeoutError("read timed out")) == "timeout"
+    assert classify_http_result(200, None) == "http_2xx_other"
+    assert classify_http_result(201, None) == "http_201_created"
+
+    counter = HttpResultCounter()
+    for status, error in [
+        (429, RuntimeError("HTTP 429")),
+        (403, RuntimeError("HTTP 403")),
+        (None, OSError("connection refused")),
+        (200, None),
+    ]:
+        counter.record(status, error)
+    assert counter.snapshot() == {
+        "http_2xx_other": 1,
+        "http_429_rate_limited": 1,
+        "http_4xx_unexpected": 1,
+        "transport_error": 1,
+    }
+
+
+def test_default_smoke_accepts_only_http_429_failures() -> None:
+    counts = {"http_2xx_other": 48, "http_429_rate_limited": 520}
+    assert expected_rate_limit_smoke(counts, 568, 520)
+    assert not expected_rate_limit_smoke(counts, 568, 519)
+    assert not expected_rate_limit_smoke(counts, 567, 520)
+    assert not expected_rate_limit_smoke({**counts, "transport_error": 1}, 569, 521)
+    assert not expected_rate_limit_smoke({"http_2xx_other": 48}, 48, 0)
 
 
 def test_repetition_aggregation_reports_median_and_variation() -> None:
