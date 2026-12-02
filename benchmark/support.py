@@ -90,6 +90,23 @@ def benchmark_rate_limit_environment(capacity_mode: bool) -> dict[str, str]:
     return environment
 
 
+def benchmark_wait_environment(
+    enabled: bool,
+    *,
+    wait_output: Path | None = None,
+    measurement_marker: Path | None = None,
+) -> dict[str, str]:
+    """Build explicit process-local settings; default benchmark runs get no wait probe."""
+    if not enabled:
+        return {}
+    if wait_output is None or measurement_marker is None:
+        raise ValueError("wait instrumentation requires output and marker paths")
+    return {
+        "EVENTHUB_BENCHMARK_WAIT_OUTPUT": str(wait_output),
+        "EVENTHUB_BENCHMARK_MEASUREMENT_MARKER_FILE": str(measurement_marker),
+    }
+
+
 @dataclass(frozen=True)
 class LocustStats:
     total_requests: int

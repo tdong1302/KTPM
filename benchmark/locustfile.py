@@ -22,6 +22,7 @@ SCENARIO = os.getenv("EVENTHUB_BENCHMARK_SCENARIO", "s2").lower()
 WARMUP_SECONDS = max(0.0, float(os.getenv("EVENTHUB_BENCHMARK_WARMUP_SECONDS", "30")))
 WARMUP_FILE = os.getenv("EVENTHUB_BENCHMARK_WARMUP_FILE")
 STATUS_FILE = os.getenv("EVENTHUB_BENCHMARK_STATUS_FILE")
+MEASUREMENT_MARKER_FILE = os.getenv("EVENTHUB_BENCHMARK_MEASUREMENT_MARKER_FILE")
 
 _counter = HttpResultCounter()
 _environment = None
@@ -55,6 +56,11 @@ def _finish_warmup() -> None:
     _environment.runner.stats.reset_all()
     _counter.reset()
     _measurement_started = True
+    if MEASUREMENT_MARKER_FILE:
+        write_json(
+            Path(MEASUREMENT_MARKER_FILE),
+            {"measured_from_utc": payload.get("measured_from_utc")},
+        )
     print(
         "[benchmark] warm-up discarded; measurement started "
         f"after {payload['warmup_requests_including_ramp']} requests"
