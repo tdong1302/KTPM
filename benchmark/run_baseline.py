@@ -37,6 +37,7 @@ from benchmark.support import (  # noqa: E402
     aggregate_repetitions,
     benchmark_rate_limit_environment,
     benchmark_rate_limit_policy,
+    benchmark_wait_environment,
     expected_rate_limit_smoke,
     file_sha256,
     median_summary,
@@ -221,8 +222,15 @@ class ResourceSampler:
             writer.writerows(self.samples)
 
 
-def benchmark_environment(database_url: str, *, capacity_mode: bool) -> dict[str, str]:
-    return {
+def benchmark_environment(
+    database_url: str,
+    *,
+    capacity_mode: bool,
+    wait_instrumentation: bool = False,
+    wait_output: Path | None = None,
+    measurement_marker: Path | None = None,
+) -> dict[str, str]:
+    environment = {
         **os.environ,
         "DATABASE_URL": database_url,
         "DB_AUTO_CREATE": "false",
@@ -233,7 +241,13 @@ def benchmark_environment(database_url: str, *, capacity_mode: bool) -> dict[str
         "JWT_SECRET": "benchmark-ephemeral-secret-at-least-32-characters",
         "ENVIRONMENT": "benchmark",
         **benchmark_rate_limit_environment(capacity_mode),
+        **benchmark_wait_environment(
+            wait_instrumentation,
+            wait_output=wait_output,
+            measurement_marker=measurement_marker,
+        ),
     }
+    return environment
 
 
 def allow_default_rate_limit_smoke(
@@ -334,12 +348,23 @@ def run_once(
     base_url: str,
     database_url: str,
     capacity_mode: bool,
+    wait_instrumentation: bool,
     allow_rate_limit_smoke: bool = False,
 ) -> dict[str, Any]:
     tag = f"{scenario_name}-u{users}-r{repetition}"
     run_dir = output_dir / tag
     run_dir.mkdir(parents=True, exist_ok=True)
-    env = benchmark_environment(database_url, capacity_mode=capacity_mode)
+    warmup_file = run_dir / "warmup.json"
+    status_file = run_dir / "status.json"
+    measurement_marker = run_dir / "measurement-started.json"
+    wait_output = run_dir / "wait-attribution.json"
+    env = benchmark_environment(
+        database_url,
+        capacity_mode=capacity_mode,
+        wait_instrumentation=wait_instrumentation,
+        wait_output=wait_output,
+        measurement_marker=measurement_marker,
+    )
     seed_database(events, env)
 
     parsed_url = urlsplit(base_url)
@@ -351,7 +376,7 @@ def run_once(
             sys.executable,
             "-m",
             "uvicorn",
-            "app.main:app",
+            "benchmark.instrumented_app:app" if wait_instrumentation else "app.main:app",
             "--host",
             "127.0.0.1",
             "--port",
@@ -374,8 +399,6 @@ def run_once(
         diagnostic_health = health_probe(base_url) if scenario_name == "s1" else None
         sampler.start()
 
-        warmup_file = run_dir / "warmup.json"
-        status_file = run_dir / "status.json"
         locust_env = {
             **env,
             "EVENTHUB_BENCHMARK_SCENARIO": scenario_name,
@@ -460,6 +483,9 @@ def run_once(
         "resources": resources,
         "health_probe": diagnostic_health,
         "artifact_directory": str(run_dir.relative_to(PROJECT_ROOT)),
+        "wait_attribution": (
+            json.loads(wait_output.read_text(encoding="utf-8")) if wait_instrumentation else None
+        ),
     }
     if scenario_name == "s3":
         result["inventory_invariant_holds"] = check_s3_invariant(database_url)
@@ -543,6 +569,14 @@ def provenance(database_url: str, args: argparse.Namespace) -> dict[str, Any]:
         "sqlalchemy_pool": {"pool_size": 5, "max_overflow": 10, "timeout_seconds": 30},
         "database": identity,
         "rate_limiting": benchmark_rate_limit_policy(args.capacity_mode),
+        "wait_instrumentation": {
+            "enabled": args.wait_instrumentation,
+            "scope": "spawned local benchmark API process",
+            "pool_boundary": "SQLAlchemy Pool.connect entry to return/raise",
+            "threadpool_boundary": (
+                "FastAPI sync endpoint scheduling to AnyIO worker wrapper start"
+            ),
+        },
         "seed": {"random_seed": 20260920, "clock_utc": "2030-01-01T12:00:00+00:00"},
         "warmup_seconds": args.warm_up,
         "repetitions": args.repetitions,
@@ -565,7 +599,12 @@ def write_markdown_summary(payload: dict[str, Any], path: Path) -> None:
         f"- Rate-limit mode: `{rate_limiting['mode']}`",
         f"- Rate-limit enforcement enabled: `{rate_limiting['enforcement_enabled']}`",
         f"- Effective rate-limit policies: `{policy_summary}`",
-        "- Pool wait: `NOT YET MEASURED` (requires application-level instrumentation)",
+        (
+            "- Pool acquisition elapsed: `MEASURED` with benchmark-only instrumentation; "
+            "the interval may include queueing, connection opening, validation and callbacks"
+            if payload["provenance"]["wait_instrumentation"]["enabled"]
+            else "- Pool acquisition elapsed: `NOT MEASURED`"
+        ),
         "",
         "| Scenario | Concurrency | Repetitions | Median req/s | Median p95 ms | Median error |",
         "|---|---:|---:|---:|---:|---:|",
@@ -640,6 +679,11 @@ def main() -> int:
         ),
     )
     parser.add_argument("--keep-postgres", action="store_true")
+    parser.add_argument(
+        "--wait-instrumentation",
+        action="store_true",
+        help="enable benchmark-only pool and sync-endpoint wait attribution",
+    )
     args = parser.parse_args()
 
     if (
@@ -694,6 +738,7 @@ def main() -> int:
                         base_url=args.base_url,
                         database_url=database_url,
                         capacity_mode=args.capacity_mode,
+                        wait_instrumentation=args.wait_instrumentation,
                         allow_rate_limit_smoke=allow_default_rate_limit_smoke(
                             scenario_name=scenario_name,
                             smoke=args.smoke,
@@ -726,6 +771,7 @@ def main() -> int:
                         base_url=args.base_url,
                         database_url=database_url,
                         capacity_mode=args.capacity_mode,
+                        wait_instrumentation=args.wait_instrumentation,
                         allow_rate_limit_smoke=False,
                     )
                     for repetition in range(1, args.repetitions + 1)

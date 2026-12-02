@@ -19,9 +19,11 @@ with patch.dict(sys.modules, {"psutil": MagicMock()}):
     ("scenario", "flags", "policy_state", "expected"),
     [
         ("s1", ["--smoke"], "default", True),
+        ("s1", ["--smoke", "--wait-instrumentation"], "default", True),
         ("s2", ["--smoke"], "default", False),
         ("s3", ["--smoke"], "default", False),
         ("s4", ["--smoke"], "default", False),
+        ("s4", ["--smoke", "--wait-instrumentation"], "default", False),
         ("s1", ["--smoke", "--capacity-mode"], "default", False),
         ("s1", [], "default", False),
         ("s1", ["--smoke"], "disabled", False),
@@ -73,6 +75,9 @@ def test_main_scopes_locust_failure_allowance(
     assert calls
     assert all(call["scenario_name"] == scenario for call in calls)
     assert all(call["allow_rate_limit_smoke"] is expected for call in calls)
+    assert all(
+        call["wait_instrumentation"] is ("--wait-instrumentation" in flags) for call in calls
+    )
 
 
 @pytest.mark.parametrize(
