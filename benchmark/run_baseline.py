@@ -38,6 +38,7 @@ from benchmark.support import (  # noqa: E402
     benchmark_rate_limit_environment,
     benchmark_rate_limit_policy,
     benchmark_wait_environment,
+    expected_rate_limit_smoke,
     file_sha256,
     median_summary,
     parse_locust_stats,
@@ -249,6 +250,37 @@ def benchmark_environment(
     return environment
 
 
+def allow_default_rate_limit_smoke(
+    *,
+    scenario_name: str,
+    smoke: bool,
+    capacity_mode: bool,
+    policy: dict[str, Any],
+    environment: dict[str, str],
+) -> bool:
+    """Allow only the S1 smoke with verified default, enforced API policy."""
+    if scenario_name != "s1" or not smoke or capacity_mode:
+        return False
+    if policy != benchmark_rate_limit_policy(False):
+        return False
+    defaults = benchmark_rate_limit_environment(False)
+    return all(environment.get(key) == value for key, value in defaults.items())
+
+
+def verify_locust_exit(returncode: int, status_file: Path, *, allow_rate_limit_smoke: bool) -> None:
+    """Keep Locust failures fatal except for the verified 429-only smoke."""
+    if returncode == 0:
+        return
+    if not (allow_rate_limit_smoke and returncode == 1 and status_file.is_file()):
+        raise RuntimeError(f"Locust exited with code {returncode}")
+    snapshot = json.loads(status_file.read_text(encoding="utf-8"))
+    aggregate = snapshot["final_stats"]["aggregate"]
+    if not expected_rate_limit_smoke(
+        snapshot["status_counts"], aggregate["requests"], aggregate["failures"]
+    ):
+        raise RuntimeError("Locust smoke failure was not solely HTTP 429")
+
+
 def seed_database(events: int, env: dict[str, str]) -> None:
     run_checked(
         [
@@ -317,6 +349,7 @@ def run_once(
     database_url: str,
     capacity_mode: bool,
     wait_instrumentation: bool,
+    allow_rate_limit_smoke: bool = False,
 ) -> dict[str, Any]:
     tag = f"{scenario_name}-u{users}-r{repetition}"
     run_dir = output_dir / tag
@@ -398,7 +431,12 @@ def run_once(
             "--csv-full-history",
             "--only-summary",
         ]
-        run_checked(locust_command, env=locust_env)
+        locust_result = subprocess.run(
+            locust_command, cwd=PROJECT_ROOT, env=locust_env, check=False
+        )
+        verify_locust_exit(
+            locust_result.returncode, status_file, allow_rate_limit_smoke=allow_rate_limit_smoke
+        )
     finally:
         if sampler._thread.is_alive():
             sampler.stop()
@@ -593,6 +631,16 @@ def write_markdown_summary(payload: dict[str, Any], path: Path) -> None:
     if "s4" in payload["scenarios"]:
         conclusion = payload["scenarios"]["s4"]["saturation"]
         lines.extend(["", f"S4 conclusion: **{conclusion['reason']}**."])
+    lines.extend(["", "## HTTP result counts", ""])
+    for name, result in payload["scenarios"].items():
+        groups = result["steps"] if name == "s4" else [result]
+        for group in groups:
+            label = f"S4/{group['concurrency']}" if name == "s4" else name.upper()
+            counts = group["aggregate"]["status_counts"]
+            rendered = ", ".join(
+                f"`{bucket}`: {values['total']}" for bucket, values in sorted(counts.items())
+            )
+            lines.append(f"- {label}: {rendered}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -669,6 +717,8 @@ def main() -> int:
         "provenance": provenance(database_url, args),
         "scenarios": {},
     }
+    effective_environment = benchmark_environment(database_url, capacity_mode=args.capacity_mode)
+    effective_policy = payload["provenance"]["rate_limiting"]
     try:
         for scenario_name in scenarios:
             if scenario_name != "s4":
@@ -689,6 +739,13 @@ def main() -> int:
                         database_url=database_url,
                         capacity_mode=args.capacity_mode,
                         wait_instrumentation=args.wait_instrumentation,
+                        allow_rate_limit_smoke=allow_default_rate_limit_smoke(
+                            scenario_name=scenario_name,
+                            smoke=args.smoke,
+                            capacity_mode=args.capacity_mode,
+                            policy=effective_policy,
+                            environment=effective_environment,
+                        ),
                     )
                     for repetition in range(1, args.repetitions + 1)
                 ]
@@ -715,6 +772,7 @@ def main() -> int:
                         database_url=database_url,
                         capacity_mode=args.capacity_mode,
                         wait_instrumentation=args.wait_instrumentation,
+                        allow_rate_limit_smoke=False,
                     )
                     for repetition in range(1, args.repetitions + 1)
                 ]

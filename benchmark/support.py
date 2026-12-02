@@ -199,22 +199,24 @@ def parse_locust_stats(path: Path) -> LocustStats:
 def classify_http_result(status_code: int | None, exception: BaseException | str | None) -> str:
     """Return a stable result bucket without treating valid 409 outcomes as failures."""
 
+    if status_code is not None and 100 <= status_code <= 599:
+        if status_code == 201:
+            return "http_201_created"
+        if status_code == 409:
+            return "http_409_conflict"
+        if status_code == 429:
+            return "http_429_rate_limited"
+        if 200 <= status_code < 300:
+            return "http_2xx_other"
+        if 400 <= status_code < 500:
+            return "http_4xx_unexpected"
+        if status_code >= 500:
+            return "http_5xx"
+        return f"http_{status_code}"
     if exception is not None:
         message = str(exception).lower()
         return "timeout" if "timeout" in message or "timed out" in message else "transport_error"
-    if status_code is None:
-        return "transport_error"
-    if status_code == 201:
-        return "http_201_created"
-    if status_code == 409:
-        return "http_409_conflict"
-    if 200 <= status_code < 300:
-        return "http_2xx_other"
-    if 400 <= status_code < 500:
-        return "http_4xx_unexpected"
-    if status_code >= 500:
-        return "http_5xx"
-    return f"http_{status_code}"
+    return "transport_error"
 
 
 class HttpResultCounter:
@@ -231,6 +233,16 @@ class HttpResultCounter:
 
     def snapshot(self) -> dict[str, int]:
         return dict(sorted(self._counts.items()))
+
+
+def expected_rate_limit_smoke(status_counts: dict[str, int], requests: int, failures: int) -> bool:
+    """Accept Locust's failure exit only when the default smoke failed solely with 429s."""
+    return (
+        failures > 0
+        and failures == status_counts.get("http_429_rate_limited", 0)
+        and requests == sum(status_counts.values())
+        and set(status_counts) <= {"http_2xx_other", "http_429_rate_limited"}
+    )
 
 
 def median_summary(values: Iterable[float]) -> dict[str, float]:
