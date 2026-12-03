@@ -1,0 +1,217 @@
+[
+  {
+    "title": "Đêm nhạc Acoustic ven sông",
+    "description": "Tham gia Đêm nhạc Acoustic ven sông tại Cung Văn hóa Thiếu nhi. Vui lòng đến trước 15 phút.",
+    "category": "Âm nhạc",
+    "city": "Đà Nẵng",
+    "location": "Cung Văn hóa Thiếu nhi",
+    "total_tickets": 120,
+    "price": 180000,
+    "days_ahead": 3,
+    "confirmed_tickets": 2
+  },
+  {
+    "title": "Workshop làm gốm cuối tuần",
+    "description": "Tham gia Workshop làm gốm cuối tuần tại Xưởng gốm Bát Tràng. Vui lòng đến trước 15 phút.",
+    "category": "Workshop",
+    "city": "Hà Nội",
+    "location": "Xưởng gốm Bát Tràng",
+    "total_tickets": 4,
+    "price": 250000,
+    "days_ahead": 5,
+    "confirmed_tickets": 4
+  },
+  {
+    "title": "Ngày hội Công nghệ Sinh viên",
+    "description": "Tham gia Ngày hội Công nghệ Sinh viên tại Nhà Văn hóa Sinh viên. Vui lòng đến trước 15 phút.",
+    "category": "Công nghệ",
+    "city": "TP. Hồ Chí Minh",
+    "location": "Nhà Văn hóa Sinh viên",
+    "total_tickets": 250,
+    "price": 0,
+    "days_ahead": 7
+  },
+  {
+    "title": "Chạy bộ đón bình minh",
+    "description": "Tham gia Chạy bộ đón bình minh tại Công viên Biển Đông. Vui lòng đến trước 15 phút.",
+    "category": "Thể thao",
+    "city": "Đà Nẵng",
+    "location": "Công viên Biển Đông",
+    "total_tickets": 80,
+    "price": 99000,
+    "days_ahead": 9,
+    "released_tickets": 3
+  },
+  {
+    "title": "Triển lãm ảnh Phố và Người",
+    "description": "Tham gia Triển lãm ảnh Phố và Người tại Trung tâm Văn hóa Nghệ thuật. Vui lòng đến trước 15 phút.",
+    "category": "Nghệ thuật",
+    "city": "Hà Nội",
+    "location": "Trung tâm Văn hóa Nghệ thuật",
+    "total_tickets": 60,
+    "price": 50000,
+    "days_ahead": 11
+  },
+  {
+    "title": "Cà phê cùng nhà sáng lập",
+    "description": "Tham gia Cà phê cùng nhà sáng lập tại Không gian Sáng tạo Quận 1. Vui lòng đến trước 15 phút.",
+    "category": "Hội thảo",
+    "city": "TP. Hồ Chí Minh",
+    "location": "Không gian Sáng tạo Quận 1",
+    "total_tickets": 30,
+    "price": 120000,
+    "days_ahead": 13
+  },
+  {
+    "title": "Lớp nhiếp ảnh đường phố",
+    "description": "Tham gia Lớp nhiếp ảnh đường phố tại Phố đi bộ Hồ Gươm. Vui lòng đến trước 15 phút.",
+    "category": "Workshop",
+    "city": "Hà Nội",
+    "location": "Phố đi bộ Hồ Gươm",
+    "total_tickets": 20,
+    "price": 150000,
+    "status": "CANCELLED",
+    "days_ahead": 15
+  },
+  {
+    "title": "Chiếu phim ngoài trời",
+    "description": "Tham gia Chiếu phim ngoài trời tại Quảng trường ven biển. Vui lòng đến trước 15 phút.",
+    "category": "Giải trí",
+    "city": "Đà Nẵng",
+    "location": "Quảng trường ven biển",
+    "total_tickets": 100,
+    "price": 75000,
+    "status": "DRAFT",
+    "days_ahead": 17
+  },
+  {
+    "title": "Sky Tour: Đêm nhạc lưu diễn",
+    "description": "Đêm nhạc pop với ba tiết mục mở màn, sân khấu ánh sáng và khu chụp ảnh trên mây.\n\nLịch, địa điểm và vé trong bản trình diễn chỉ mang tính minh họa.",
+    "category": "Âm nhạc",
+    "city": "TP. Hồ Chí Minh",
+    "location": "Sân khấu Ánh Mây",
+    "total_tickets": 3200,
+    "price": 890000,
+    "days_ahead": 1,
+    "confirmed_tickets": 5
+  },
+  {
+    "title": "Gác Mái Postcard: Giao lưu và trao đổi bưu thiếp",
+    "description": "Mang theo một tấm thiệp tự làm, bốc thăm đổi thiệp và viết lời nhắn cho người bạn mới.",
+    "category": "Giải trí",
+    "city": "Hà Nội",
+    "location": "Studio Bầu Trời",
+    "total_tickets": 5,
+    "price": 0,
+    "days_ahead": 2,
+    "confirmed_tickets": 5
+  },
+  {
+    "title": "Phía Sau Rèm: Quy trình dàn dựng một đêm nhạc",
+    "description": "Xem trích đoạn hậu trường do câu lạc bộ tự quay và nghe ê-kíp kể về cách dựng một đêm nhạc.",
+    "category": "Nghệ thuật",
+    "city": "Đà Nẵng",
+    "location": "Phòng chiếu Mây Trắng",
+    "total_tickets": 120,
+    "price": 120000,
+    "days_ahead": 5,
+    "confirmed_tickets": 3
+  },
+  {
+    "title": "Phòng Thu 19:30: Trải nghiệm làm bản phối",
+    "description": "Thử phối lại cùng một giai điệu theo hai phong cách và nghe bản thu của từng nhóm.",
+    "category": "Workshop",
+    "city": "Hà Nội",
+    "location": "Phòng nghe Làn Sóng",
+    "total_tickets": 6,
+    "price": 155000,
+    "days_ahead": 9,
+    "confirmed_tickets": 5
+  },
+  {
+    "title": "Red Bull Dance Your Style: Đấu trường Street Dance",
+    "description": "Các đội nhảy đối đầu theo thể thức loại trực tiếp, với DJ chọn nhạc và vòng chung kết freestyle.\n\nLịch, địa điểm và vé trong bản trình diễn chỉ mang tính minh họa.",
+    "category": "Âm nhạc",
+    "city": "Hà Nội",
+    "location": "Sân khấu Bờ Hồ",
+    "total_tickets": 4500,
+    "price": 650000,
+    "days_ahead": 1,
+    "confirmed_tickets": 4
+  },
+  {
+    "title": "Gió Qua Nhà Hát: Đêm nhạc Acoustic",
+    "description": "Hai ban nhạc địa phương chơi các ca khúc tự sáng tác với guitar mộc, cajón và piano.",
+    "category": "Âm nhạc",
+    "city": "TP. Hồ Chí Minh",
+    "location": "Nhà hát Phố Đèn",
+    "total_tickets": 800,
+    "price": 550000,
+    "days_ahead": 4,
+    "confirmed_tickets": 3
+  },
+  {
+    "title": "Sân Khấu Bến Sông: Giao lưu ba ban nhạc trẻ",
+    "description": "Ba nhóm nhạc indie trình bày ca khúc mới, có phần hỏi đáp với người nghe.",
+    "category": "Âm nhạc",
+    "city": "Đà Nẵng",
+    "location": "Sân khấu Bến Sông",
+    "total_tickets": 240,
+    "price": 180000,
+    "days_ahead": 7
+  },
+  {
+    "title": "Nhịp Phố: Workshop vũ đạo đường phố",
+    "description": "Lớp thực hành đội hình và kỹ thuật nhảy dành cho người mới.",
+    "category": "Workshop",
+    "city": "TP. Hồ Chí Minh",
+    "location": "Studio Sàn Gỗ",
+    "total_tickets": 20,
+    "price": 220000,
+    "days_ahead": 10,
+    "confirmed_tickets": 2
+  },
+  {
+    "title": "Ngày phim ngắn Việt: Công chiếu và giao lưu đoàn làm phim",
+    "description": "Chiếu phim ngắn của các câu lạc bộ sinh viên, sau đó trò chuyện với ê-kíp.",
+    "category": "Nghệ thuật",
+    "city": "Đà Nẵng",
+    "location": "Rạp Màn Trắng",
+    "total_tickets": 90,
+    "price": 0,
+    "days_ahead": 2,
+    "confirmed_tickets": 2
+  },
+  {
+    "title": "Sau ánh đèn: Nghề sản xuất live show",
+    "description": "Tọa đàm về cách phối hợp sân khấu, âm thanh và lịch tập cho một show nhạc.",
+    "category": "Hội thảo",
+    "city": "TP. Hồ Chí Minh",
+    "location": "Không gian Phòng Máy",
+    "total_tickets": 100,
+    "price": 95000,
+    "days_ahead": 6
+  },
+  {
+    "title": "Workshop: Dựng trailer bằng điện thoại",
+    "description": "Học viên tự dựng trailer 30 giây và nhận phản hồi cuối buổi.",
+    "category": "Workshop",
+    "city": "Hà Nội",
+    "location": "Xưởng Hình Động",
+    "total_tickets": 6,
+    "price": 180000,
+    "days_ahead": 11,
+    "confirmed_tickets": 5
+  },
+  {
+    "title": "Phố đêm trên màn ảnh: Chiếu phim ngoài trời",
+    "description": "Suất chiếu ngoài trời theo chủ đề đô thị Việt Nam, có thảo luận sau phim.",
+    "category": "Giải trí",
+    "city": "Đà Nẵng",
+    "location": "Sân Vườn Chiếu Bóng",
+    "total_tickets": 150,
+    "price": 75000,
+    "days_ahead": 13,
+    "confirmed_tickets": 2
+  }
+]

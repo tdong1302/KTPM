@@ -179,6 +179,11 @@ scripts\run-completion-worker.cmd --once
 scripts\quality-gate.cmd
 ```
 
+Để mở giao diện trình diễn với 20 sự kiện mẫu, chạy `scripts\run-showcase.cmd` rồi mở
+[EventHub demo](http://127.0.0.1:8878/app/). Bản trình diễn dùng SQLite tạm và chạy độc lập
+với database phát triển. Xem [hướng dẫn demo](docs/demo-guide.md).
+
+
 Chạy worker liên tục bằng `scripts\run-completion-worker.cmd`; dừng an toàn bằng `Ctrl+C`. Hai biến
 `EVENT_COMPLETION_POLL_SECONDS` (mặc định `60`) và `EVENT_COMPLETION_BATCH_SIZE` (mặc định `100`)
 điều khiển polling và kích thước transaction. Worker không thêm endpoint; hai operational endpoint

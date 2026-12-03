@@ -1,5 +1,6 @@
 import { ApiClient } from "./api.js";
 import { AuthSession } from "./auth.js";
+import { eventCovers } from "./event-covers.js";
 import {
   dateParts,
   element,
@@ -90,6 +91,10 @@ function updateAuthenticationUI(user) {
   select("#account-summary").hidden = !loggedIn;
   select("#auth-open-button").hidden = loggedIn;
   select("#logout-button").hidden = !loggedIn;
+  select("#hero-auth-button").textContent = {
+    ORGANIZER: "Quản lý sự kiện",
+    USER: "Vé của tôi",
+  }[user?.role] ?? "Tạo tài khoản";
   selectAll("[data-user-only]").forEach((item) => {
     item.hidden = user?.role !== "USER";
   });
@@ -181,6 +186,23 @@ function reservationCountdown(expiresAt) {
   return `Còn khoảng ${minutes}:${String(seconds).padStart(2, "0")} để xác nhận (theo đồng hồ thiết bị).`;
 }
 
+function eventCover(event, className) {
+  const cover = eventCovers.get(event.title);
+  if (!cover) return null;
+
+  const image = element("img", {
+    className,
+    attrs: {
+      src: new URL(`./event-covers/${cover}.webp`, import.meta.url).href,
+      alt: "",
+      loading: "lazy",
+      decoding: "async",
+    },
+  });
+  image.addEventListener("error", () => image.remove(), { once: true });
+  return image;
+}
+
 function eventCard(event) {
   const parts = dateParts(event.start_time);
   const soldOut = event.available_tickets === 0;
@@ -193,6 +215,7 @@ function eventCard(event) {
 
   return element("article", { className: "event-card" }, [
     element("div", { className: "event-card-accent" }, [
+      eventCover(event, "event-card-image"),
       element("div", { className: "event-date-block" }, [
         element("strong", { text: parts.day }),
         element("small", { text: parts.month }),
@@ -209,7 +232,10 @@ function eventCard(event) {
       element("div", { className: "event-card-footer" }, [
         element("div", {}, [
           element("span", { className: "price-label", text: "Giá mỗi vé" }),
-          element("strong", { className: "price-value", text: formatNumber(event.price) }),
+          element("strong", {
+            className: "price-value",
+            text: Number(event.price) === 0 ? "Miễn phí" : formatNumber(event.price),
+          }),
         ]),
         element("div", {}, [
           element("span", { className: "ticket-label", text: "Còn lại" }),
@@ -281,6 +307,7 @@ function renderEventDetail(event) {
     statusBadge(event.status, { soldOut }),
     element("h2", { text: event.title }),
     element("p", { className: "event-category", text: event.category }),
+    eventCover(event, "event-detail-image"),
     element("p", { className: "detail-description", text: event.description || "Chưa có mô tả." }),
     element("div", { className: "detail-grid" }, [
       detailItem("Thời gian", formatDate(event.start_time)),
@@ -1030,9 +1057,6 @@ function bindNavigation() {
       showView("auth");
     }
   });
-  select("#explore-button").addEventListener("click", () => {
-    select("#event-catalogue").scrollIntoView({ behavior: "smooth" });
-  });
   select("#logout-button").addEventListener("click", () => {
     session.clear();
     notify("Bạn đã đăng xuất. Dữ liệu phiên được xóa khỏi giao diện.", "success");
@@ -1085,7 +1109,18 @@ function bindAuthentication() {
 }
 
 function bindEventDiscovery() {
-  select("#event-filters").addEventListener("submit", (submitEvent) => {
+  const filters = select("#event-filters");
+  const query = select("#filter-query");
+  const heroQuery = select("#hero-query");
+
+  select("#hero-search").addEventListener("submit", (submitEvent) => {
+    submitEvent.preventDefault();
+    query.value = heroQuery.value;
+    filters.requestSubmit();
+    select("#catalogue-heading").focus({ preventScroll: true });
+    select("#event-catalogue").scrollIntoView();
+  });
+  filters.addEventListener("submit", (submitEvent) => {
     submitEvent.preventDefault();
     const values = new FormData(submitEvent.currentTarget);
     const [sortBy, sortDir] = values.get("sort").split(":");
@@ -1096,11 +1131,13 @@ function bindEventDiscovery() {
       sort_by: sortBy,
       sort_dir: sortDir,
     };
+    heroQuery.value = state.eventQuery.q;
     state.eventPage = 1;
     loadEvents();
   });
-  select("#event-filters").addEventListener("reset", () => {
+  filters.addEventListener("reset", () => {
     window.setTimeout(() => {
+      heroQuery.value = "";
       state.eventQuery = {};
       state.eventPage = 1;
       loadEvents();
