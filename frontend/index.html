@@ -7,11 +7,11 @@
       name="description"
       content="EventHub - giao diện khám phá sự kiện và quản lý đặt vé."
     />
-    <meta name="theme-color" content="#f7f7f2" />
+    <meta name="theme-color" content="#f7f8f3" />
     <title>EventHub · Trải nghiệm sự kiện</title>
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./assets/styles.css" />
-    <script type="module" src="./assets/app.js"></script>
+    <link rel="stylesheet" href="./assets/styles.css?v=4" />
+    <script type="module" src="./assets/app.js?v=5"></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">Đi đến nội dung chính</a>
@@ -22,7 +22,6 @@
           <span class="brand-mark" aria-hidden="true">EH</span>
           <span>
             <strong>EventHub</strong>
-            <small>Make moments matter</small>
           </span>
         </a>
 
@@ -65,38 +64,33 @@
         <section id="view-events" class="view" data-view-panel="events">
           <div class="hero">
             <div class="hero-copy">
-              <p class="eyebrow">Sự kiện đáng nhớ, bắt đầu tại đây</p>
-              <h1>Tìm trải nghiệm dành riêng cho bạn.</h1>
+              <h1>Tìm sự kiện bạn <span>muốn tham gia.</span></h1>
               <p class="hero-description">
-                Khám phá các sự kiện đang mở bán, kiểm tra số vé còn lại và đặt vé trong vài bước
-                rõ ràng.
+                Từ đêm nhạc đến workshop cuối tuần. Tìm sự kiện, xem số vé còn lại và đặt chỗ.
               </p>
-              <div class="hero-actions">
-                <button class="button button-primary" type="button" id="explore-button">
-                  Khám phá sự kiện
-                </button>
-                <button class="button button-secondary" type="button" id="hero-auth-button">
-                  Tạo tài khoản
-                </button>
-              </div>
+              <form id="hero-search" class="hero-search" aria-label="Tìm sự kiện">
+                <label class="sr-only" for="hero-query">Tên sự kiện</label>
+                <input id="hero-query" name="q" type="search" placeholder="Tên sự kiện…" />
+                <button class="button button-primary" type="submit">Tìm sự kiện</button>
+              </form>
+              <button class="button button-ghost hero-account" type="button" id="hero-auth-button">
+                Tạo tài khoản
+              </button>
             </div>
-            <aside class="hero-card" aria-label="Thông tin nền tảng">
-              <span class="hero-orbit hero-orbit-one" aria-hidden="true"></span>
-              <span class="hero-orbit hero-orbit-two" aria-hidden="true"></span>
-              <p class="hero-card-label">EventHub</p>
-              <p class="hero-card-title">Khám phá.<br />Đặt vé.<br />Trải nghiệm.</p>
-              <div class="hero-card-note">
-                <span class="pulse-dot" aria-hidden="true"></span>
-                Dữ liệu sự kiện trực tiếp từ hệ thống
-              </div>
-            </aside>
+            <img
+              class="hero-image"
+              src="./assets/hero-community.webp"
+              width="1280"
+              height="853"
+              alt=""
+              fetchpriority="high"
+            />
           </div>
 
           <div id="event-catalogue" class="catalogue-section">
             <div class="section-heading">
               <div>
-                <p class="eyebrow">Danh mục công khai</p>
-                <h2>Sự kiện đang mở</h2>
+                <h2 id="catalogue-heading" tabindex="-1">Sự kiện đang mở</h2>
               </div>
               <button id="refresh-events" class="button button-ghost" type="button">
                 Làm mới
@@ -123,7 +117,7 @@
                   id="filter-category"
                   name="category"
                   type="text"
-                  placeholder="Ví dụ: music"
+                  placeholder="Ví dụ: Âm nhạc"
                 />
               </div>
               <div class="field">

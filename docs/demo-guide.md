@@ -3,7 +3,30 @@
 Hướng dẫn này tạo bằng chứng ban đầu cho các chức năng đã có của EventHub-KTPM. Nó không thêm chức
 năng sản phẩm và không phải benchmark.
 
-## 0. Trình diễn frontend MVP
+## 0. Chạy bản trình diễn 20 sự kiện
+
+Từ Windows Command Prompt tại thư mục repository, chạy:
+
+```cmd
+scripts\run-showcase.cmd
+```
+
+Cần Python 3.11+ và `uv`. Lệnh cài đúng dependency đã khóa, tạo SQLite tạm, nạp 20 sự
+kiện qua API và mở máy chủ tại [EventHub](http://127.0.0.1:8878/app/). Danh mục có 18 sự kiện
+công khai với ảnh riêng, một bản nháp và một sự kiện đã hủy. Trong danh mục có sự kiện miễn phí,
+hết vé và còn đúng một vé để thử luồng giữ chỗ. Worker thu hồi chạy cùng bản demo và tự hoàn vé
+khi lượt giữ hết hạn. Đăng ký tài khoản người tham dự trong giao diện
+nếu muốn thử xác nhận hoặc hủy vé.
+
+Nhấn Ctrl+C để dừng và xóa database tạm. Mỗi lần chạy tạo bộ dữ liệu mới, với ngày diễn ra tính
+từ ngày chạy theo giờ Việt Nam. Bản trình diễn chạy trên localhost và dùng SQLite riêng, nên
+không cần Docker, PostgreSQL hay cấu hình môi trường. Có thể dùng cổng khác bằng
+`scripts\run-showcase.cmd --port 8879`.
+
+Nguồn ảnh được ghi trong [danh sách ảnh sự kiện](../frontend/assets/event-covers/CREDITS.md).
+Phần dưới hướng dẫn demo chức năng tự động và trình diễn với PostgreSQL.
+
+### Trình diễn frontend với PostgreSQL
 
 Từ Windows Command Prompt, chuẩn bị database một lần nếu cần rồi khởi động ứng dụng:
 
