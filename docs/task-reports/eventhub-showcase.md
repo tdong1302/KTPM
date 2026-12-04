@@ -23,3 +23,12 @@
 Danh mục ảnh mẫu dùng tên sự kiện để chọn ảnh. Sự kiện không có tên trong bộ mẫu hiển thị nền mặc định. Ảnh báo chí và ảnh được cung cấp được ghi nguồn trong frontend/assets/event-covers/CREDITS.md và dùng cho trình diễn. Bản SQLite tạm được tạo lại ở mỗi lần mở.
 
 Bàn giao trên nhánh feature/eventhub-visual-refresh. Các thay đổi thuộc bản trình diễn được commit. Tệp HTML kiến trúc có từ trước nằm ngoài commit.
+
+
+## Sửa tự động hoàn vé trong demo
+
+- `scripts/showcase.py` chạy worker thu hồi có sẵn sau khi nạp dữ liệu. Worker dùng kết nối SQLite riêng và dừng cùng máy chủ.
+- `docs/demo-guide.md` mô tả hành vi hết hạn của demo. Test `tests/integration/test_showcase.py` chạy qua điểm vào của lệnh demo, kiểm tra người mua thứ hai bị từ chối trong thời hạn giữ chỗ rồi lấy được vé sau khi worker hoàn kho.
+- Bản sửa giới hạn ở trình diễn local. Kiểm tra tranh chấp tồn vé dùng PostgreSQL dùng một lần. API, dữ liệu mẫu và chuỗi migration giữ nguyên.
+- `uv sync --frozen --extra dev`, Ruff format/check, Docker Compose config và `git diff --check` đạt. `scripts\run-tests.cmd --with-db` đạt 356/356, gồm 11 bài PostgreSQL concurrency. Alembic upgrade từ PostgreSQL trống và current xác nhận đúng head `8d2fe144b7c0`.
+- `scripts\run-showcase.cmd` khởi động thành công. Kiểm tra HTTP trả 200 cho giao diện và 18 sự kiện công khai. Tệp HTML kiến trúc local có từ trước nằm ngoài commit.

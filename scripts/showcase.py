@@ -6,16 +6,24 @@ import argparse
 import json
 import logging
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from secrets import token_urlsafe
 from tempfile import TemporaryDirectory
+from threading import Event, Thread
 from typing import Any
 
 import uvicorn
 from fastapi.testclient import TestClient
 
+from app.application.ports import Clock
+from app.application.reservation_service import ReservationService
 from app.config import Settings
+from app.infrastructure.db.base import build_engine, build_session_factory
+from app.infrastructure.db.unit_of_work import SqlAlchemyUnitOfWork
+from app.workers.reservation_expiry import run as run_reservation_expiry
 
 FIXTURES = Path(__file__).resolve().with_name("showcase_events.json")
 VIETNAM_TIME = timezone(timedelta(hours=7))
@@ -108,6 +116,24 @@ def seed_events(client: TestClient) -> None:
     )
 
 
+@contextmanager
+def expiry_worker(settings: Settings, clock: Clock) -> Iterator[None]:
+    # A separate engine avoids sharing the showcase API's SQLite connection.
+    engine = build_engine(settings)
+    stop = Event()
+    service = ReservationService(SqlAlchemyUnitOfWork(build_session_factory(engine)), clock)
+    worker = Thread(target=run_reservation_expiry, args=(service, stop), kwargs={"once": False})
+    try:
+        worker.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            worker.join()
+    finally:
+        engine.dispose()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8878)
@@ -143,7 +169,9 @@ def main() -> None:
                 logging.disable(previous_log_level)
 
             print(f"Open http://127.0.0.1:{args.port}/app/ (Ctrl+C to stop).", flush=True)
-            uvicorn.run(create_app(settings), host="127.0.0.1", port=args.port, proxy_headers=False)
+            application = create_app(settings)
+            with expiry_worker(settings, application.state.clock):
+                uvicorn.run(application, host="127.0.0.1", port=args.port, proxy_headers=False)
         except KeyboardInterrupt:
             pass
         finally:

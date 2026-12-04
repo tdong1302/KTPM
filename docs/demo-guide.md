@@ -14,7 +14,8 @@ scripts\run-showcase.cmd
 Cần Python 3.11+ và `uv`. Lệnh cài đúng dependency đã khóa, tạo SQLite tạm, nạp 20 sự
 kiện qua API và mở máy chủ tại [EventHub](http://127.0.0.1:8878/app/). Danh mục có 18 sự kiện
 công khai với ảnh riêng, một bản nháp và một sự kiện đã hủy. Trong danh mục có sự kiện miễn phí,
-hết vé và còn đúng một vé để thử luồng giữ chỗ. Đăng ký tài khoản người tham dự trong giao diện
+hết vé và còn đúng một vé để thử luồng giữ chỗ. Worker thu hồi chạy cùng bản demo và tự hoàn vé
+khi lượt giữ hết hạn. Đăng ký tài khoản người tham dự trong giao diện
 nếu muốn thử xác nhận hoặc hủy vé.
 
 Nhấn Ctrl+C để dừng và xóa database tạm. Mỗi lần chạy tạo bộ dữ liệu mới, với ngày diễn ra tính
